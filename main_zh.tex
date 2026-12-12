@@ -40,174 +40,337 @@
 
 \begin{document}\maketitle
 \begin{abstract}
-短波红外（short-wave infrared，SWIR）到可见光的跨光谱图像生成研究需要同一场景的多波段配对观测，并需控制训练样本与测试样本之间的空间重叠。本文构建了场景级配对数据集 M-SWIR-RGB。采用共孔径分光成像系统，在 10 个室外地点采集 140 个重叠视野的 RGB 图像和 5 个窄波段的 SWIR 图像。经源帧筛选、几何配准和共同覆盖区域裁切，得到 60 幅拼接图，并提供 840 幅选定源帧及其到拼接图的坐标变换矩阵。经灰度和隐私掩膜筛选，六种模态的共同有效区域包含 88,861,466 个像素。以采集地点为划分单元，将 5,893 个图像窗口组织为五折交叉验证数据。在 2,160 组 RGB--SWIR 局部配准检验中，1,076 组满足位移和相关性判据，其位移中位数为 2.37 个成图像素。该数据集可用于跨光谱配准、SWIR 波段选择及跨地点图像生成评价。图像像素值为未经辐射定标的 8 位数字量，不能直接用于定量反射率反演。
+评价短波红外（short-wave infrared，SWIR）到RGB的跨光谱图像生成方法，需要以可追溯的物理地点为基本单元，严格区分已见地点的颜色重建与未见新地点的跨场景泛化，并允许在同一空间支持上对比不同SWIR子波段组合。本文构建并发布场景级多模态配对数据集M-SWIR-RGB：通过共孔径二向色分光平台在十个不同物理地点采集140个重叠视野，从1{,}281个原始文件筛选并经隐私核查840幅源帧（140幅RGB与700幅SWIR），经B1锚定几何配准与共同边界裁切形成60幅八位未定标TIFF成图（每地点1幅RGB与B1--B5五个名义50\,nm窄带SWIR拼接图），并配套SHA-256校验清单、动态范围与隐私掩膜及地点隔离五折评价支持。质量表征显示，各场景流水线RGB--B1留出特征P95残差为\GeomRgbBOnePrevMin--\GeomRgbBOnePrevMax{}预览像素，独立非SIFT全15模态对梯度相位相关审计的SWIR--SWIR与RGB--SWIR中位残差分别为\AuditSwirSwirMed\,px与\AuditRgbSwirMed\,px。基准验证表明，未修改的TFD-GAN在4:1随机窗口划分上可直接收敛（200个epoch PSNR达\MsEpTwoHundredPsnrPm\,dB，但710个测试窗口中有701个完全落入训练窗口并集内），留出对应地点后分数显著崩塌；而在目标地点仅用十个配对图块拟合仿射映射即可将保留区域PSNR由\CalibrationCross{}提升至\CalibrationTarget\,dB，明显优于同10块预算下的DRUNet全参数少样本微调（\TrackCDrFtPsnr\,dB）。
 \end{abstract}
 
 \section{背景与概要}
-\subsection{跨光谱图像生成对配对数据的要求}
-短波红外图像中地物的灰度取决于成像波段、入射光照及地物的光谱反射特性。不同地物在单个短波红外波段内可能具有相近的灰度，却在可见光图像中呈现不同的颜色。因此，利用多个 SWIR 窄波段预测同一场景的 RGB 图像时，评价各波段所提供的互补信息，需要控制成像视角、空间配准和有效像素范围\cite{schott2007,chen2026threeband}。此外，若将同一幅拼接图裁切为相互重叠的图块后随机划分训练集和测试集，相同地物甚至相同像素可能同时出现在两个子集中，使得测试结果难以反映模型在未见地点的泛化能力\cite{roberts2017,kapoor2023}。
+\subsection{跨光谱生成的数据条件与资源缺口}
+短波红外（SWIR，900--1700\,nm）成像能够捕捉可见光波段难以区分的地物材料光谱差异，且对雾霾与气溶胶散射的衰减较可见光更弱，正逐步从遥感领域走向车载、无人机与地面多模态感知平台\cite{narasimhan2002,rogalski2003,bijelic2020fog,song2024,sivaprakasam2023,bessonov2025,duan2025}。利用深度学习实现SWIR到RGB的图像着色或跨光谱转换，已成为增强红外图像可读性与支撑多模态下游任务的重要途径\cite{levin2004colorization,zhang2016colorful,borstelmann2024,chen2025,chen2026threeband}。然而，从SWIR观测建立RGB外观预测本质上是依赖统计关联的跨模态外观映射，而非物理地表反射率反演或材质识别。与多模态融合、分割与目标检测类似\cite{ha2017,hwang2015,jia2021,liu2023segmif}，此类监督学习方法只有在配对数据集同时明确光谱定义、成像几何、处理流水线及空间评价单位时，才能支撑可重复、无偏的方法比较\cite{gebru2021,wilkinson2016}。
 
-现有配对数据集的光谱配置和空间采样方式随应用场景而异。RASMD 提供道路场景的可见光与 SWIR 配对影像\cite{jin2026}，Liu 等构建的车船数据集包含可见光、短波红外和长波红外图像\cite{liu2025triband}。Hyper-Drive 提供移动机器人采集的高光谱与彩色影像及其配准流程\cite{hanson2023hyperdrive}，Electrolyzers-HSI 则面向工业部件的高光谱与彩色图像配准\cite{arbash2025electrolyzers}。针对多视野室外场景的波段组合比较，本文保留了各视野的 RGB 与五波段 SWIR 源帧、源帧到拼接图的空间映射及各模态共同有效区域，并按采集地点组织数据，使不同波段组合可在相同区域、相同地点划分下进行评价（图~\ref{fig:sites}）。
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/zh/fig1_scene_modality_overview_zh.pdf}\caption{M-SWIR-RGB十个地点的六模态成图总览（RGB与B1--B5）。}\label{fig:overview-zh}
+\vspace{1pt}{\footnotesize\noindent 每行对应一个独立物理地点（C1--C10），每列依次为RGB与五个SWIR窄带成图。各幅图独立按1\%--99\%分位拉伸（RGB三通道联合取分位）仅作视觉展示，不参与任何定量评价；C9的SWIR图幅中部的垂直明暗阶跃源于多视野拼接时的局部光照变化与接缝混合。\par}\end{figure}
 
-\subsection{与前期采集数据的关系}
-陈启栋等人曾利用同一平台研究三波段短波红外图像彩色化\cite{chen2026threeband,chen2026thesis}。其学位论文记载了 4,000 对图块，我们取得的对照归档中有 3,715 对，其中训练集 2,972 对、测试集 743 对。现有记录不足以追溯数量差异的原因。为直接核查场景间的对应关系，我们从归档中的七组测试图块各抽取 10 个，将其与 C1--C7 对应地点的彩色拼接图匹配。70 个图块中有 67 个匹配成功，且每个地点均有匹配。由此可确认抽查样本与本数据集存在空间内容重叠，但仅凭裁切图块无法判断两者是否来自同一次曝光。匹配条件见补充说明~1。
+梳理现有公开或已发表的配对资源，可见其在光谱维、几何维与协议维存在三方面缺口（表~\ref{tab:related-zh}）：
+\begin{enumerate}
+\item \textbf{光谱维缺乏子波段分解：}RASMD\cite{jin2026}与近年发布的三波段车船数据集\cite{liu2025triband}均只提供单个宽带SWIR通道（1000--1700\,nm），DeepSWIR依赖卫星粗分辨率多传感器波段合成SWIR\cite{rout2019}，EPFL数据集则聚焦近红外（NIR）而非SWIR\cite{brown2011}，难以在同一配准场景上检验SWIR子波段组合的互补性与冗余性。
+\item \textbf{几何与溯源链路不完整：}采用两台独立相机或分时航拍采集的资源（如RASMD\cite{jin2026}、AVIID\cite{aviid2023}）受限于光轴基线导致的景深视差，事后单应配准只能针对单一深度平面对齐，容易残留跨景深失配\cite{zitova2003,tang2022superfusion}；而仅以裁切图块发布的资源缺乏原始源帧、拼接变换与质量掩膜的完整绑定。
+\item \textbf{缺乏物理地点隔离协议与重合披露：}同平台先期工作\cite{chen2026thesis,chen2026threeband}采集了RGB与五个SWIR子波段并以B1/B2/B4作为模型输入，但其学位论文与期刊工作主要基于约4{,}000对切块报告随机划分或宏观类别划分，未随数据公开全幅拼接图、原始源帧映射及物理地点隔离支持。本文从七场景对照归档中每组随机抽取10幅RGB测试图块（共70幅），采用SIFT与RANSAC与本文成图进行空间定位匹配，其中67幅通过验收并定位到C1--C7成图（每个对应地点均检出定位图块，见随稿清单），说明C1--C7与该早期七场景工作存在明确的空间采集重合（但归档切块无法核实其原始单帧曝光身份）。
+\end{enumerate}
 
-\begin{figure}[htbp]
-\centering\includegraphics[width=\textwidth]{figures/descriptor/zh/sites.pdf}
-\caption{十个室外地点的多模态对应区域。}\label{fig:sites}
-\vspace{1pt}{\footnotesize\noindent 每行展示同一地点六幅拼接图中央的 $2{,}400\times1{,}200$ 像素区域。首列为红、绿、蓝（RGB）三通道彩色图像，其余五列为按标称中心波长标注的 SWIR 图像。RGB 按存储值显示，每幅 SWIR 裁图分别以自身像素值的第 1 和第 99 百分位数为显示范围的上下限。拉伸仅用于显示，不能据此比较不同图像的辐亮度。\par}
-\end{figure}
+针对上述缺口，M-SWIR-RGB保留同平台五波段窄带设计与共孔径分光构型，在此基础上\textbf{新增C8--C10三个春夏季物理地点}，并对全部十个地点统一实施以B1为几何锚点的仿射/单应与全局束调整重建、共同有效区域裁切、SHA-256原帧到成图的全链路身份绑定，以及覆盖像素/窗口/感知矩形的地点隔离五折评价支持。本文旨在系统回答以下三个面向数据描述符与下游基准的核心问题：（1）五个SWIR子波段与RGB在流水线几何残差、数字量（DN）饱和裁剪、波段间相关结构以及网络输入尺度纹理与对齐方面具有怎样的量化特征？（2）在“场景内窗口重建”与“地点隔离跨场景预测”两种评价协议下，窗口采样尺度、SWIR输入波段组合及训练—测试空间重叠会如何改变生成模型的量化表现？（3）当新地点存在未定标色彩域偏移时，少量目标地点配对样本能在多大程度上恢复颜色映射关系，其空间适用边界如何？
 
-与旧归档相比，本数据集新增 C8--C10 三个地点，共 49 个视野。十个地点采用统一的坐标约定，每个地点各自选定参考帧。变换矩阵表将选定的源帧与相应地点的参考坐标系关联，掩膜记录所有模态中均可用的像素。地点编号贯穿选帧、拼接和窗口采样全过程，便于从图块追溯覆盖该区域的采集视野，也便于在训练时排除测试地点的全部视野。
+\begin{table}[htbp]
+\centering
+\caption{M-SWIR-RGB与已有跨光谱配对数据资源的结构比较。}
+\label{tab:related-zh}
+\vspace{1pt}{\footnotesize\noindent 已有资源信息摘自对应文献；``n.r.''表示原文未报告。\par}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+资源 & 场景域 & 光谱内容 & 配对机制 & 组织方式与划分\\
+\midrule
+RASMD \cite{jin2026} & 驾驶场景，城市/郊区，多天气 & RGB加一个宽带SWIR通道（1000--1700\,nm） & 两台独立相机，事后SIFT单应与RANSAC & $10^5$对RGB/SWIR图像；按任务组织子集\\
+AVIID \cite{aviid2023} & 航拍，车辆目标 & 可见光与红外图块对 & 分开航拍获取 & 993、1090与1280对，$434\times434$或$512\times512$；图块级\\
+DeepSWIR \cite{rout2019} & 卫星多传感器 & 由绿、红、近红外与粗分辨率SWIR合成 & 跨传感器配准，5与24\,m GSD & n.r.\\
+同平台工作\cite{chen2026thesis,chen2026threeband} & 地面场景，七个场景 & RGB与五个SWIR子波段（模型常用B1/B2/B4） & 共孔径采集、拼接后裁块 & 学位论文报告4{,}000对图块，随机划分为3{,}200/800对；不公开源帧与地点隔离支持\\
+M-SWIR-RGB（本文） & 地面场景，十个物理地点（含3个新增地点） & RGB加五个SWIR窄带（1000--1700\,nm名义通带） & 共孔径二向色平台；B1锚定特征位姿图与束调整 & \DatasetSceneCount{}个全幅场景（60幅TIFF、840幅选中源帧）；\QualifiedWindowCount{}个候选窗口；地点隔离五折与双尺度基准\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{数据集概览与主要验证发现}
+M-SWIR-RGB包含十个不同物理地点（C1--C10）的140个重叠采集视野（图~\ref{fig:overview-zh}），从1{,}281个原始文件中按确定性清晰度规则选出840幅源帧（140幅RGB与700幅SWIR），生成60幅尺寸按地点对齐的八位TIFF成图，共同有效动态范围支持（$0<\mathrm{DN}<250$且无隐私遮蔽）共计\SupportPixelCount{}个像素。本数据描述符不提出新的神经网络结构，核心贡献在于\textbf{可全链路追溯的多波段配对数据、透明的物理与统计表征以及多协议基准验证边界}：第一，几何一致性经流水线特征留出P95（$\le 1.92$预览像素）、独立非SIFT全15模态对梯度相位相关审计（SWIR--SWIR中位\AuditSwirSwirMed\,px、RGB--SWIR中位\AuditRgbSwirMed\,px）与4:1窗口对齐率（76.6\%）三重检验，并支持未修改的TFD-GAN、DRUNet与pix2pix直接训练；第二，五个SWIR波段按内容相关性聚为\{B1,B2,B4\}与\{B3,B5\}两组，但跨地点五折基准中（225次训练）多波段增益依模型与评价指标而异；第三，随机窗口划分因空间高度重叠（4:1网格710个测试窗中701个完全落入训练并集；256网格像素覆盖率约96.26\%）仅衡量场景内记忆重建，一旦按地点留出即发生骤降；第四，仅用目标地点十个配对图块即可将仿射映射PSNR提升\CalibrationAffineGain\,dB（\dE{}降低6.855，受限于半区迁移衰减\HalfDrop\,dB），并在九个地点上优于同10块预算下的DRUNet全参数少样本微调（\TrackCDrFtPsnr\,dB，较零样本提升\TrackCDrFtGainZs\,dB）。
 
 \section{方法}
-\subsection{采集地点与成像系统}
-我们在同一地区选取十个地点，每个地点采集一个图像序列（表~\ref{tab:sites}）。场景包括建筑物、道路、植被、收割后的农田和停车场。同一地点内的采集视野相互重叠。相机每次指向一个视野，任一传感器每次曝光记录一帧图像。评估方法在新地点的表现时，以地点为单位。
+\subsection{采集平台与光学分光设计}
+针对双相机分立采集难以消除景深视差的问题，本研究采用基于共孔径二向色分光镜的同轴多光谱成像平台（表~\ref{tab:hardware-zh}）。景物入射辐射经前置物镜后抵达以45$^{\circ}$倾角放置的二向色分光镜：波长小于900\,nm的可见光分量被反射至垂直光学支路，由PCO panda 4.2 sCMOS相机（$2048\times2048$像素，450--680\,nm）成像；波长大于900\,nm的短波红外分量透射至水平支路，经Thorlabs FW102C电动五孔位滤光片轮的窄带干涉滤光片后，由Xenics Bobcat 640 InGaAs相机（$640\times512$像素，900--1700\,nm\cite{rogalski2003}）成像。
 
-\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{3pt}
-\caption{各地点的采集情况与可用图像面积。}\label{tab:sites}
-\vspace{1pt}{\footnotesize\noindent 尺寸为每个地点六幅最终拼接图的宽和高，单位为像素。有效像素数取六种模态经灰度筛选并剔除隐私区域后的交集。窗口之间存在空间重叠。C8 的日期经作者核实，其他地点采用源文件的修改日期。\par}
-\input{generated/dd_sites_zh.tex}
+两路传感器共享同一入射光瞳，从而在光路源头上消除了基线视差；残余几何差异主要源自像元尺寸、视场角及后光路畸变差异，可通过二维几何配准模型校正\cite{zitova2003}。每个采集视野由单一上位机软件序列依次驱动滤光片轮换位与双相机曝光（可见光--SWIR成像系统设计参见\cite{yu2024}）。需要明确的是，五个SWIR波段采用分时轮换曝光而非快照同步成像，对风吹枝叶或行驶车辆等动态景物，帧间时间差引入的局部错位无法通过静态几何变换消除。
+
+\begin{table}[htbp]
+\centering
+\caption{共孔径可见光--短波红外采集平台的核心部件与规格。}
+\label{tab:hardware-zh}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}p{0.20\textwidth}X@{}}
+\toprule
+\multicolumn{1}{c}{组件} & \multicolumn{1}{c}{配置参数与工作方式}\\
+\midrule
+分光结构 & 共入射光瞳；45$^{\circ}$二向色分光镜，$<$900\,nm反射至可见光支路，$>$900\,nm透射至SWIR支路\\
+可见光相机 & PCO panda 4.2 sCMOS，$2048\times2048$像素，450--680\,nm\\
+短波红外相机 & Xenics Bobcat 640，InGaAs焦平面，$640\times512$像素，900--1700\,nm\\
+滤光片轮 & Thorlabs FW102C，电动五孔位，按位序分时切换SWIR子波段\\
+窄带滤光片 & Edmund Optics窄带干涉滤光片，名义半高全宽50\,nm（波段定义见表~\ref{tab:bands-zh}）\\
+触发机制 & 每位置由单一采集序列驱动滤光片轮切换并触发双路曝光\\
+\bottomrule
+\end{tabularx}
 \end{table}
 
-场景光线经共用物镜进入二向色分光镜，分别到达 PCO panda 4.2 彩色相机（$2{,}048\times2{,}048$ 像素）和 Xenics Bobcat 640 铟镓砷（InGaAs）相机（$640\times512$ 像素）。共用入瞳可减小两台相机的视点差异，两条光路的采样密度和光学畸变仍有差别。SWIR 光路使用 Thorlabs FW102C 六位滤光轮中的五个位置\cite{chen2026threeband}。B1 至 B5 的标称中心波长依次为 1025、1075、1250、1550 和 1650\,nm，每片滤光片的标称半高全宽均为 50\,nm。这些数值来自滤光片规格，尚未测量整套仪器的光谱响应。
+\subsection{光谱波段定义与辐射未定标边界}
+五个SWIR通道依据同平台前期工作基于太阳光谱辐照度、大气透过率窗口与InGaAs探测器响应设计的波段方案选定\cite{chen2026thesis}，避开强水汽吸收带，分别落入1000--1100、1200--1300及1500--1700\,nm大气窗口（表~\ref{tab:bands-zh}）。成图构建阶段将每个采集视野下的\texttt{B1.png}至\texttt{B5.png}按固定命名顺序一对一映射为B1至B5输出通道。
 
-在相机的每个指向上，控制软件依次切换五个 SWIR 波段。树叶摆动、车辆移动和光照变化都可能影响波段间的对应关系。图像文件未保存曝光时间和增益。日期主要依据只读源文件的修改日期确定。C8 经核实为 2025 年 4 月 30 日，元数据中同时保留了此前根据文件推断的 4 月 29 日。这些日期信息无法用于确定相邻曝光之间的时间间隔。
+本数据集在辐射属性上存在两项必须明确的使用前提：首先，表~\ref{tab:bands-zh}所列通带为干涉滤光片厂商的名义规格，\textbf{整套光学系统组装后的端到端相对光谱响应曲线尚未开展实验室标定实测}；其次，所有源图像与最终成图均未经过绝对辐射定标或暗电流/平场校正，像素值以八位无符号整数数字量（DN，0--255）记录，反映给定曝光与增益设置下的相对仪器响应\cite{schott2007}，因此跨场景像素值不能直接等同于物理地表反射率。
 
-\subsection{源帧选择与辐射特性}
-采集归档包含 581 幅彩色图像和 700 幅 SWIR 图像。C1--C7 的每个视野仅有一幅 RGB 图像，C8--C10 的每个视野则有 10 幅候选 RGB 图像。我们将候选图像转换为灰度图，计算离散拉普拉斯响应的方差，选取方差最大的一帧。若多帧并列，选取采集顺序最靠前的一帧。发布内容包括所选帧的序号、140 幅 RGB 源帧及全部 700 幅 SWIR 源帧，未入选的 441 幅彩色图像不随数据集分发。
-
-图像以 8 位数字量（DN）存储，未经绝对辐射定标。我们未进行暗电流校正或平场校正。RGB 数值还受到相机成像过程和 JPEG 编码的影响。由于缺少曝光设置记录，不同波段或地点之间的亮度差异可能同时来自场景本身和采集过程\cite{schott2007}。
-
-\subsection{建立统一的图像坐标系}
-我们先在每个地点选取一个 B1 视野作为锚点，再确定其余 B1 视野相对于锚点的位置。为找出视野间的重叠区域，我们采用限制对比度的自适应直方图均衡化增强局部对比度，并在视野对之间匹配尺度不变特征变换（SIFT）描述子\cite{lowe2004sift}。每个视野最多提取 8,000 个特征点，最近邻与次近邻的距离比阈值为 0.72，随机抽样一致性算法（RANSAC）的残差阈值为 2 像素\cite{fischler1981ransac}。逐一检查变换的合理性并要求每条边至少有 45 个内点后，十个地点的位姿图共保留 591 条边。
-
-C1、C3、C4、C6、C7 和 C10 的 B1 位姿图采用仿射变换。为适应重叠视野间的透视差异，C2、C5、C8 和 C9 采用单应变换和光束法平差。C2 的在建楼体立面曾出现错配，C5 的长条形建筑边缘曾出现弯曲，因此对这两个地点重新进行了处理。平差时，在每条边上每五个内点留出一个用于检验，从其余内点中最多保留 220 个用于拟合。对 C5，我们还利用 RGB 与 B1 的匹配点以及相邻 RGB 视野重叠区的匹配点，联合优化了 RGB 变换（补充说明~1）。
-
-在每个视野内，我们将 B2--B5 分别与 B1 配准。为估计 RGB 到 B1 的映射，先按像素面积重采样，生成 $640\times640$ 的灰度副本用于匹配。若局部匹配点不足，或局部映射偏离该地点的整体标定结果过大，则采用该地点的整体映射。对全分辨率 RGB 源帧重采样前，先将匹配时的缩放与几何变换合并，从而避免对彩色图像先缩放再插值。
-
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{figures/descriptor/zh/mapping.pdf}
-\caption{从源帧到拼接图的坐标映射。}\label{fig:map}
-\vspace{1pt}{\footnotesize\noindent \textbf{a}，黄线标出 C5 的第 05 个视野在 B1 拼接图上的覆盖范围。\textbf{b}，该视野的 $640\times512$ 像素 B1 源帧。\textbf{c、d}，从 B1 和 RGB 拼接图的 $(3261,303)$ 处开始截取的 $1{,}280\times1{,}024$ 像素对应区域。十字标出 B1 源帧坐标 $(320,256)$ 在拼接图上的投影。各幅 B1 图均使用整幅拼接图的同一组百分位数作为显示范围。\textbf{e}，浅色像素为共同有效区域。\par}
-\end{figure}
-
-设原始源帧中某像素的中心坐标为 $(x,y)$。利用随数据集提供的 $3\times3$ 变换矩阵 $H$，先计算 $(a,b,c)^{\mathsf T}=H(x,y,1)^{\mathsf T}$，再得到拼接图坐标 $(a/c,b/c)$。坐标原点为左上角像素的中心，$x$ 轴向右、$y$ 轴向下。B1 锚点视野内，沿每个坐标轴的一个原生像素对应 3.2 个拼接图像素，因此拼接图上长 256 像素的线段在此处约跨越 80 个 B1 原生像素。其他视野及传感器的局部比例可能不同。图~\ref{fig:map} 中标记点经过两次裁切后的坐标为 $(3900.8,814.6)$。
-
-\subsection{重采样、融合与裁切}
-我们用最近邻插值将每个视野的二值覆盖掩膜映射到拼接画布，得到各模态的覆盖范围。在六种模态覆盖范围的交集中，选取完全落在交集内的最大矩形，再将四边各向内收缩 4 个输出像素。图像灰度值采用三次插值重采样。在视野重叠区，先将每个像素分配给该像素距视野边界最远的那幅图像，以此确定初始接缝。随后分别平滑低频亮度与高频细节的融合权重，使两者采用不同的过渡宽度，减轻接缝处的突变。权重设置见补充说明~1。C5 经联合优化后还需再次裁切，图像尺寸由 $8{,}133\times1{,}630$ 缩至 $8{,}121\times1{,}626$ 像素。发布的所有变换矩阵均已计入最终裁切引起的坐标平移。
-
-为减小接缝处的色差，我们在重叠区为每个视野的每个 RGB 通道拟合中间调增益 $g$，将其约束在 $[0.65,1.35]$ 内，并用指数为 $1-\log_2 g$ 的 8 位查找表调整像素值。SWIR 各波段的增益始终设为 1，但空间插值和图像融合仍会改变单个像素的测量值。不同视野间的光照变化可能使拼接图中出现亮度跳变，在 C9 尤为明显。
-
-\subsection{隐私筛查与有效区域}
-隐私筛查同时覆盖最终拼接图和选定的源帧。在 C1--C9 中未发现可读车牌或可识别的人脸。C10 停车场的拼接图中有七处车牌。我们分别计算每个通道中车牌框边缘的像素中位数，以该常数填充框内区域，并在六幅拼接图中排除相同的矩形区域。逐帧检查还覆盖了第 07 和 08 个视野边缘的第八辆车，该车位于最终裁切范围之外。由于源帧与拼接图的视野范围不同，两者分别进行脱敏处理。C10 的彩色源帧经脱敏后重新编码。
-
-每种模态均有一幅有效性掩膜。只有当红、绿、蓝三个通道的数值均严格大于 0 且小于 250 DN 时，RGB 像素才通过筛选。各 SWIR 波段采用相同的上下限。联合掩膜保留全部八个通道均通过筛选且位于隐私框外的像素（图~\ref{fig:masks}）。设置上限可同时剔除达到数字量上限和接近饱和的像素。采用这一规则，不同输入波段组合可以在相同区域内评估。掩膜无法识别运动、遮挡或局部错位。
-
-\begin{figure}[htbp]\centering
-\includegraphics[width=.965\linewidth]{figures/descriptor/zh/support.pdf}
-\caption{像素筛选对可用区域的影响。}\label{fig:masks}
-\vspace{1pt}{\footnotesize\noindent \textbf{a、b}，明亮的建筑立面、阴影中的路边和停车场的彩色图像局部及对应的联合掩膜。浅色表示保留的像素，C10 示例中有一处已脱敏的车牌。\textbf{c}，各地点保留的像素占整幅拼接图的比例，分母包括被掩膜剔除的区域。\par}
-\end{figure}
-
-\subsection{窗口采样与地点划分}
-我们从拼接图左上角开始，以 128 像素为步长提取 $256\times256$ 像素的窗口。若按固定步长放置的最后一个窗口未覆盖到图像边界，则在该方向上以图像尺寸减去 256 作为起点，补一个与边界对齐的窗口。纳入的窗口须同时满足两个条件，即不含任何隐私遮挡像素，且至少有 32,768 个共同有效像素。因此，窗口中可以有部分像素因亮度截断而无效，但只要与隐私框相交就整窗排除。
-
-五折划分中，每折选取六个地点用于训练、两个用于验证、两个用于测试（图~\ref{fig:folds}）。每个地点恰好用作一次测试地点和一次验证地点。同一折内，某地点的全部源帧、波段和窗口均归入同一个子集。先按地点划分，再选择模型或波段，可以避免同一地点的不同视野分属不同子集。
-
-\begin{figure}[htbp]\centering
-\includegraphics[width=.98\linewidth]{figures/descriptor/zh/folds.pdf}
-\caption{地点划分与窗口重叠。}\label{fig:folds}
-\vspace{1pt}{\footnotesize\noindent \textbf{a}，每列表示同一地点在五折中的用途。\textbf{b}，C3 中标出的两个 $256\times256$ 像素窗口有一半的列重叠。与图像右边界或下边界对齐的最后一个窗口与相邻窗口的重叠比例可能超过一半。\par}
-\end{figure}
-
-\subsection{计算工具辅助说明}
-我们使用 OpenAI Codex 辅助调整论文结构、撰写中英文稿，并编写用于数据核查、绘图和打包的代码。文中展示的场景均取自实拍图像，数值核查使用随数据集提供的图像数组和处理记录。所有场景观测均来自实际采集，未使用生成模型合成。
-
-\section{数据记录}
-拟通过 Zenodo 分发的 M-SWIR-RGB 数据集\cite{du2026mswirrgb_data}分为三个 ZIP 压缩包，解压后共用同一根目录。第一包包含 60 幅未压缩的 TIFF 拼接图，第二包包含 840 幅选定的源帧，第三包包含掩膜、元数据、采样记录和代码。另附 README 说明、两份许可文件及一份 SHA-256 校验清单。使用拼接图开展研究只需第一包和第三包。若要从源帧重新生成拼接图，还需第二包。
-
-\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{3pt}
-\caption{主要文件及读取方式。}\label{tab:files}
-\vspace{1pt}{\footnotesize\noindent 路径均相对于共同的解压目录。表中以 C1 和第 01 个视野为例说明文件命名规则。所有掩膜均为 8 位 PNG 图像。\par}
-\begin{tabularx}{\linewidth}{@{}p{.38\linewidth}X@{}}\toprule
-文件或目录 & 内容与读取方式\\\midrule
-\nolinkurl{data/mosaics/C1/} & \nolinkurl{scene1.tif} 为 RGB 三通道图像。\nolinkurl{scene1_band1.tif} 至 \nolinkurl{scene1_band5.tif} 各含一个 SWIR 通道。\\
-\nolinkurl{data/source_frames/C1/01/} & 含 \nolinkurl{rgb.jpg} 和 \nolinkurl{B1.png} 至 \nolinkurl{B5.png}。每幅 SWIR 图像存储的三个通道完全相同，读取其中一个即可。\\
-\nolinkurl{usability_masks/C1/joint.png} & 255 表示保留该像素用于波段间比较，0 表示剔除。\\
-\nolinkurl{usability_masks/C1/redaction.png} & 255 表示隐私排除区域，0 仅表示该像素位于标记区域之外。\\
-\nolinkurl{metadata/frame_transforms.csv} & 每行对应一幅源帧，可按地点、视野编号和模态查找。\nolinkurl{h00} 至 \nolinkurl{h22} 按行存储正向变换矩阵。\\
-\nolinkurl{support/windows.csv} & 每行记录窗口编号、地点、起点坐标、宽和高。坐标对应最终拼接图。\\
-\nolinkurl{support/folds.csv} & 各地点在每折中的用途。通过地点编号与窗口记录关联。\\
-\nolinkurl{metadata/validation/} & 各图块的位移和相关系数、不同阈值下的汇总统计以及施加已知平移后的检测结果。\\
-\bottomrule\end{tabularx}
+\begin{table}[htbp]
+\centering
+\caption{五个SWIR通道的滤光片名义通带规格。}
+\label{tab:bands-zh}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+\toprule
+通道标识 & 名义通带（nm） & 名义中心波长（nm） & 名义带宽（nm）\\
+\midrule
+B1 & 1000--1050 & 1025 & 50\\
+B2 & 1050--1100 & 1075 & 50\\
+B3 & 1225--1275 & 1250 & 50\\
+B4 & 1525--1575 & 1550 & 50\\
+B5 & 1625--1675 & 1650 & 50\\
+\bottomrule
+\end{tabularx}
 \end{table}
 
-表~\ref{tab:files} 列出了主要文件。元数据目录中的 \nolinkurl{dataset_manifest.csv} 记录 TIFF 文件，\nolinkurl{rawdata_release_manifest.csv} 记录选定的源帧。后者共 140 行，每行关联一幅 RGB 图像和五幅 SWIR 图像。原始采集数量和日期依据见 \nolinkurl{acquisition_provenance.csv}。\nolinkurl{frame_to_mosaic_coverage.csv} 用每幅 RGB 源帧上的 $32\times32$ 个网格采样点估算该帧在拼接图中的覆盖情况。这一几何关系说明观测点可映射到画布上的哪些位置，其对最终像素值的实际贡献取决于接缝处的融合权重。
+\subsection{采集地点、源图像选择与日期溯源}\label{sec:source}
+C1--C10对应十个互不重合的物理地面地点（经作者核查确认无同一地点重复采集），共包含\DatasetSourcePositionCount{}个重叠采集视野、\DatasetRgbFrameCount{}幅原始RGB文件与\DatasetSwirFrameCount{}幅原始SWIR文件，总计\DatasetRawFileCount{}个原始文件（表~\ref{tab:site-fact-zh}）。C1--C7每个视野保存1幅RGB源图像，而C8--C10每个视野采集10帧RGB连拍候选。为确保选帧完全可复算，流水线统一计算每帧候选RGB灰度图的拉普拉斯方差，自动选取方差最大（最清晰）的一帧参与拼接（平分按索引取首帧），最终形成140幅入选RGB与700幅SWIR源帧（共840幅）。
 
-\section{技术验证}
-\subsection{文件完整性与数据重建}
-压缩包解压后，我们核对了文件校验值。随后从 TIFF 像素数组和隐私排除区域重新生成联合掩膜，与存储的掩膜逐像素比较。十个地点的拼接图共包含 133,736,176 个空间位置，其中 88,861,466 个（66.45\%）满足共同有效条件。重建掩膜与存储掩膜完全一致。C10 标记的 302,985 个隐私区域像素均未进入联合掩膜。重新生成采样网格并核查地点划分后，全部 5,893 个窗口的坐标及五折地点分配均与记录一致。各地点的处理与灰度检查结果见补充表~S1 和 S2。
+原始RGB文件为$2048\times2048$像素的八位JPEG；原始SWIR文件为$640\times512$像素的八位三通道PNG（全部700幅文件的RGB三通道取值完全相同，读取时取单通道）。原始曝光时间、电子增益及相机内部时钟并未随文件保存。元数据中的日期严格区分证据来源：C8采集日期依据作者核实的外部记录订正为2025-04-30（并保留此前基于文件修改时间的2025-04-29推断值以备追溯）；其余九个地点（C1--C7为2025-11-27/28，C9为2025-05-22，C10为2025-07-03）均按只读原始文件修改时间记录，不冒充设备曝光时间戳。物候上，C1--C7以秋冬季建筑、道路与枯黄农田为主，C8--C10以春夏季茂密绿植与户外停车场为主，这种季节差异亦是跨子集泛化的重要域因素。
 
-我们在每幅源帧上选取九个点，先映射到拼接图，再反向映射回源帧。往返变换后，坐标分量的最大绝对偏差小于 $4\times10^{-12}$ 像素。该检验反映变换在数值上的可逆性，不能据此判断不同图像中的同一物体是否对齐。为检验拼接图的生成过程，我们按归档中的变换矩阵和增益重新融合所提供的源帧，再与 TIFF 解码后的像素值比较。C1--C9 的 54 幅拼接图均逐像素一致。C10 的源帧和拼接图分别经过脱敏，彩色源帧还经过重新编码。对全部存储值计算平均绝对差，RGB 为 3.79 DN，五个 SWIR 波段为 0.55--1.29 DN。涉及 C10 的比较应以数据包中的 TIFF 文件为准。
+\subsection{拼接坐标、几何优化与强度处理}
+所有场景均以SWIR B1通道作为几何空间参考坐标基准，B1参考画布固定施加\DatasetOutputScale{}倍输出缩放（即1个输出像素在B1锚点局部约对应0.3125个原生SWIR像元；各局部视场向最终成图网格的精确映射由对应视野单幅变换与画布裁切联合决定）。C1、C3、C4、C6、C7与C10采用仿射位姿图模型；C2、C5、C8与C9采用单应模型并实施全局束调整（BA），共包含\DatasetPoseEdgeCount{}条验收配准边，使四处BA场景的训练集特征匹配RMS由\GeomBaBeforeMin--\GeomBaBeforeMax\,px降至\GeomBaAfterMin--\GeomBaAfterMax\,px。
 
-\subsection{拼接过程中的特征点检验}
-在采用光束法平差的四个地点，我们用留出的匹配点检验 B1 视野间的位姿拟合结果。以 B1 参考图为基准，残差距离的第 95 百分位数（P95）为 1.06--2.08 像素。对最终的 RGB 与 B1 拼接图，我们将长边缩至 1,200 像素，在预览图上估计映射关系。RANSAC 初筛后每五个内点留出一个，用其余内点重新拟合映射。留出操作仅适用于重新拟合阶段。各地点的 P95 为 0.77--1.92 个预览图像素，折算为 3.56--12.97 个输出像素。这些误差反映拟合映射在匹配特征点处的一致性。对于长幅全景图，即使预览图上的残差较小，换算到输出网格后仍可能有明显位移。
+在跨模态与通道对齐中，选中的RGB源帧经面积插值下采样至$640\times640$进行特征提取与B1配准，求解的几何投影包含该预缩放矩阵并直接对$2048\times2048$原始RGB执行三次插值重采样（覆盖掩膜用最近邻插值），随后所有六种模态共享“最大共同有效外接矩形内缩4像素”的统一裁切边界。C5在RGB联合校正后额外执行二次裁切，使输出画幅由$8133\times1630$调整为$8121\times1626$；由成图坐标回溯原生传感像元时须联立变换矩阵与该次裁切偏移。
 
-\subsection{六种模态间的局部配准检验}
-为避免重复使用 SIFT 匹配点，我们另用局部梯度幅值检验配准效果。先按 0.299、0.587 和 0.114 的权重将 RGB 三通道转换为灰度图，再对六幅图像分别计算 Sobel 梯度幅值。以 256 像素为步长划分互不重叠的 $256\times256$ 像素图块，边界处不追加图块。仅当图块内至少 95\% 的像素通过联合掩膜筛选时，才将该图块纳入检验。掩膜只用于筛选图块，相关性计算使用入选图块的全部像素。
+在强度与接缝融合方面，RGB在重叠区域逐位置、逐通道估计中间调参数$g\in[0.663943,1.345289]$并利用$\gamma=1-\log_2 g$查找表实施亮度协调；SWIR各视野统一保留单位增益（均为1）以维持通道间相对辐射比例，随后对全部六模态应用分频接缝混合并截断至0--255输出。受局部光照变化影响，保留单位增益的SWIR拼接仍可能留存可见垂直明暗接缝（如C9图~\ref{fig:overview-zh}中部）。
 
-对六种模态组成的 15 个图像对，我们分别将梯度幅值减去各自的均值，乘以二维 Hann 窗，再用相位相关法估计平移量，并在离散傅里叶变换计算中采用 10 倍上采样\cite{guizar2008}。先剔除估计位移超过 16 像素的图像对。对其余图像对，按估计的平移量对第二幅梯度图做线性插值平移，去掉四周 16 像素宽的边缘，再计算两幅梯度图的归一化相关系数。相关系数不低于 0.25 的检测记为可判定。位移搜索的步长为 0.1 像素，仅表示数值计算的采样间隔。
+\subsection{内容描述、质量层与隐私脱敏处理}
+内容记录方案定义了建筑、路面、标线、植被、枯草、车、水与天空八类基本地面要素，并附带阴影/反光与混合标签（表~\ref{tab:site-fact-zh}末列给出作者逐幅审阅全幅RGB成图后确认的画面构成描述，不作为互斥语义分割标签）。在构建当前成图时，已对C10停车场画面中可辨识的7处汽车车牌边界框在全部六模态成图中直接采用边界中值常数填充（\texttt{border\_median\_constant}）进行了像素级脱敏涂抹，并将这7个矩形区域（共302{,}985像素，占C10画幅的2.630\%）写入隐私排除掩膜，以确保含掩膜窗口不进入模型训练或定量评价。对于其余九个地点，作者目视核查全幅成图与全部125个视野的源帧接触表均未发现可辨识车牌或人脸；面向公开分发的C10全部15个视野原始选中源帧（15幅RGB与75幅B1--B5 SWIR）亦已依据几何逆投影与高分辨率逐帧目视复核，采用\texttt{border\_median\_constant}对全部8辆可见车辆的车牌（含成图登记的7处车牌及仅在未裁切原始帧pos~07--08右边缘露出的第8处车牌）完成像素级脱敏，所有脱敏框坐标均记录于\texttt{metadata/privacy\_redaction\_layers.json}。
 
-\begin{figure}[!htb]\centering
-\includegraphics[width=\textwidth]{figures/descriptor/zh/geometry.pdf}
-\caption{RGB 与 SWIR 局部配准检验的可判定比例和位移。}\label{fig:geo}
-\vspace{1pt}{\footnotesize\noindent \textbf{a}，各地点可判定的检测次数及占比，反映有多少次检测可用于估计位移。\textbf{b}，圆点和菱形分别表示可判定检测中位移的中位数和第 95 百分位数，连线表示两个分位数的间距，单位为输出像素。每个图块提供五个候选 RGB--SWIR 图像对。\par}
-\end{figure}
+\section{数据记录}\label{sec:records}
+\subsection{数据规模与计数单位}
+M-SWIR-RGB数据记录\cite{du2026mswirrgb_data}包含十个地点（C1--C10）的60幅六模态配准TIFF成图与840幅选中源帧（自1{,}281个原始文件筛选）。表~\ref{tab:site-fact-zh}严格区分了\textbf{采集视野数}、\textbf{源帧数}（区分档案RGB与每视野5通道的SWIR）与\textbf{合格窗口数}三种计数单位：合格窗口定义为在成图网格上以步长128像素枚举的$256\times256$区域，要求整窗位于几何与隐私掩膜有效域内，且至少50\%的像素落入六模态共同动态范围（$0<\mathrm{DN}<250$），十地点合计共\QualifiedWindowCount{}个候选窗口（具有空间重叠，不代表独立场景样本数）。全部60幅成图（每地点6幅同尺寸影像，RGB为$H\times W\times3$的8位彩色TIFF，B1--B5各自为$H\times W$的8位单通道灰度TIFF）均以SHA-256摘要绑定文件字节身份。图~\ref{fig:inventory-folds}与补充表~S9给出地点隔离五折划分方案（每折6训/2验/2测，十个地点各恰好进入测试集一次）。
 
-432 个合格图块共产生 6,480 次检测。2,160 次 RGB--SWIR 检测中，711 次的位移超过上限，另有 373 次的相关系数低于阈值。其余 1,076 次（49.8\%）可判定，位移中位数为 2.37 个输出像素，P95 为 7.97 个输出像素。4,320 次 SWIR 波段间检测中，3,542 次（82.0\%）可判定，位移中位数为 0.51 像素，P95 为 2.84 像素。15 个图像对的统计结果分别列于补充表~S3。
-
-可判定的检测在各地点间分布不均（图~\ref{fig:geo}）。1,076 次可判定的 RGB--SWIR 检测中，565 次来自 C8。C9 的 145 次检测中仅有 21 次可判定。在当前检验条件下，未通过筛选的检测无法提供可靠的位移估计。因此，汇总值仅反映部分场景内容的配准情况，未按面积加权，所用的检测结果也不能视为配准精度的独立观测。
-
-\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
-\caption{梯度相关系数下限对检测结果的影响。}\label{tab:threshold}
-\vspace{1pt}{\footnotesize\noindent 图块网格和位移上限保持不变。每行汇总相应类别的全部候选图像对，中位数和 P95 仅统计可判定的检测。\par}
-\input{generated/dd_threshold_zh.tex}
+\begin{table}[htbp]
+\centering
+\caption{逐地点的采集规模、日期溯源、成图画幅与画面构成概况。}
+\label{tab:site-fact-zh}
+\vspace{1pt}{\footnotesize\noindent C8日期依据作者核实记录订正为2025-04-30，其余九地点保留只读源文件修改时间；合格窗口为步长128、$256\times256$的裁块，要求几何/隐私掩膜整窗有效且至少50\%像素满足六模态共同$0<\mathrm{DN}<250$。\par}
+\small
+\begingroup\footnotesize\setlength{\tabcolsep}{3pt}\input{generated/site_fact_sheet_zh.tex}\endgroup
 \end{table}
 
-\FloatBarrier
-将相关系数阈值从 0.20 提高到 0.30 后，RGB--SWIR 位移中位数从 2.41 降至 2.33 像素，P95 从 8.50 降至 6.83 像素（表~\ref{tab:threshold}）。为检验估计方法能否识别已知的位移变化，我们固定 RGB 图块，将对应的 SWIR 图块向右平移 4 像素、向上平移 3 像素。在平移前后均可判定的 1,036 次检测中，1,006 次（97.1\%）测得的位移变化与预设值相差不超过 1 像素。该试验检验的是估计方法对额外平移的响应。本研究未开展基于人工标注同名点的独立检验，因而无法据此确定绝对配准精度（补充表~S4）。
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/zh/v3_inventory_folds_zh.pdf}\caption{逐地点采集规模与地点隔离五折划分协议。}\label{fig:inventory-folds}
+\vspace{1pt}{\footnotesize\noindent \textbf{a}，十个独立物理地点（C1--C10）的采集视野数量，合计140个视野。 \textbf{b}，地点隔离五折协议矩阵（“训/验/测”分别对应训练6地点、验证2地点与测试2地点），用于第~\ref{sec:site-isolated}~节五折基准；第~\ref{sec:same-config}--\ref{sec:scale-scene}~节窗口级对照实验不采用固定随机种子。\par}\end{figure}
 
-\subsection{训练图像与测试图像的空间分离}
-为量化按窗口划分时训练集与测试集共享的空间内容，我们核查了早期在同一地点内划分训练和测试窗口时的坐标。该方案按 128 像素的步长提取 $1{,}024\times1{,}024$ 像素窗口，再缩小至 $256\times256$ 像素作为输入。沿同一坐标轴相邻的窗口重叠 87.5\%。我们将全部 2,842 个训练窗口按地点分组，分别计算每个地点的训练窗口覆盖区域并集。710 个测试窗口中，有 701 个完全落在对应地点的训练窗口并集内。此处按下采样和灰度掩膜筛选前的原始矩形计算。本数据集的五折方案在每折中将同一地点的所有拼接图划入同一子集，避免了由上述窗口重叠引起的训练集与测试集内容共享。
+\subsection{目录结构、文件命名与元数据字段字典}
+存缴于Zenodo的数据包（三个模块化ZIP归档与顶层说明/校验文件共775\,MiB，解压后全量1{,}109个文件约1.26\,GiB）按“成图影像—选中源帧—可用性掩膜—溯源元数据—协议与评价支持—基准复算脚本”六大模块组织，图像统一采用零起点图像坐标系（原点位于左上角，$x$向右、$y$向下，单位为输出像素）：
+{\footnotesize\begin{verbatim}
+M-SWIR-RGB/
+|-- data/
+|   |-- mosaics/C1..C10/scene{N}.tif, scene{N}_band{1..5}.tif  # 60幅8位TIFF成图
+|   \-- source_frames/C1..C10/{pos}/                           # 840幅隐私核查源帧(C10已脱敏)
+|-- usability_masks/C1..C10/
+|   |-- RGB.png, B1.png .. B5.png                              # 单模态0<DN<250二值掩膜
+|   |-- redaction.png                                          # 隐私遮蔽掩膜(C10含7处车牌)
+|   \-- joint.png                                              # 六模态共同有效且非隐私掩膜
+|-- metadata/
+|   |-- dataset_manifest.csv                                   # 60幅成图尺寸、配置与SHA-256
+|   |-- rawdata_release_manifest.csv                           # 840幅源帧序号与SHA-256
+|   |-- acquisition_provenance.csv                             # 日期证据、模型、BA与裁切记录
+|   |-- scene_quality_summary.csv                              # 特征匹配留出P95与波段内诊断
+|   |-- privacy_redaction_layers.json                          # 隐私边界框计数与支持影响
+|   \-- usability_masks_manifest.json                          # 动态范围阈值规则与统计
+|-- support/                                                   # 五折划分、5893窗口与LPIPS矩形
+\-- benchmarks/                                                # 复算脚本、指标表与校验和
+\end{verbatim}}
 
-\section{使用说明}
-\subsection{分析单元的选择}
-评估模型在新地点的表现时，应先确定所用的折，再提取图块或估计归一化参数。以第一折为例，C3、C4、C5、C6、C7 和 C10 用于训练，C2 和 C9 用于验证，C1 和 C8 用于测试。波段选择和模型调参应在验证地点上进行。建议分别报告各地点的结果，再对十个留出地点的测试结果等权平均。若直接合并所有窗口计算指标，大幅拼接图所占权重更高，部分像素也会被重复计入。需要计算整幅图像的指标时，应先合并重叠区域的预测结果，再对每个像素计分一次。
+为方便数据复用者直接解析全部机读清单而无需查阅训练代码，表~\ref{tab:data-dict-zh}汇总了核心元数据与支持文件中的关键字段定义、数据类型与语义边界。所有元数据遵循数据描述符与FAIR可追溯原则\cite{sansone2019,starr2015,wilkinson2016}。
 
-\subsection{读取配对窗口}
-以窗口 \nolinkurl{C1_w000000} 为例，分别读取六幅 TIFF 图像的前 256 行和前 256 列所围成的区域，沿数组的最后一个维度依次堆叠 B1 至 B5，并取联合掩膜的对应区域。这样可在 43,922 个共同有效的像素位置上比较各组输入。若为每个波段单独生成掩膜，参与比较的像素集合也会随输入改变。可运行的示例见补充说明~3。
+\begin{table}[htbp]
+\centering
+\caption{核心元数据清单与支持文件的关键字段字典。}
+\label{tab:data-dict-zh}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+文件 & 字段名 & 类型与单位 & 含义、编码规则与使用边界\\
+\midrule
+\texttt{dataset\_manifest.csv} & \texttt{scene}, \texttt{modality}, \texttt{sha256} & string / hex[64] & 地点（C1--C10）、模态（RGB, B1--B5）与TIFF字节SHA-256；RGB为$H\times W\times 3$，SWIR为$H\times W$（uint8）\\
+\texttt{rawdata\_release\_\newline manifest.csv} & \texttt{position}, \texttt{rgb\_frame\_\newline index\_within\_position} & string / int & 两位视野编号与入选RGB在该视野连拍候选中的索引（C1--C7总计1帧，C8--C10共10帧取最清晰者）\\
+\texttt{acquisition\_\newline provenance.csv} & \texttt{acquisition\_date},\newline \texttt{date\_evidence} & date / string & 采集日期与依据；必须联合读取，只读文件时间不自动等同设备曝光时钟\\
+\texttt{acquisition\_\newline provenance.csv} & \texttt{pose\_model}, \texttt{output\_scale},\newline \texttt{crop\_inset\_output\_px} & enum / float / int & 几何模型（affine/homography）、B1参考缩放3.2与公共边界内缩（C5需另加二次裁切偏移）\\
+\texttt{acquisition\_\newline provenance.csv} & \texttt{radiometric\_calibration},\newline \texttt{spectral\_response} & enum string & 明确标定状态为未定标8位DN（\texttt{none\_8bit\_digital\_numbers}）及名义通带未实测\\
+\texttt{scene\_quality\_\newline summary.csv} & \texttt{rgb\_b1\_holdout\_p95\_\newline preview\_px}, \texttt{maximum\_intra\_\newline swir\_output\_p95\_px} & float / px & 特征匹配留出95分位跨模态残差（预览网格）及五波段间最大波段内残差（输出网格）\\
+\texttt{source\_provenance.csv} & \texttt{radiometry\_policy\_rgb},\newline \texttt{radiometry\_policy\_swir} & enum string & RGB为重叠中间调调整（\texttt{overlap\_midtone}）；SWIR为\texttt{preserve}（表示单位增益，仍经历重采样融合）\\
+\texttt{usability\_masks/} & \texttt{joint.png}, \texttt{redaction.png} & uint8 PNG & 255表示有效、0表示排除；\texttt{joint}为六模态均满足$0<\mathrm{DN}<250$且不在隐私遮蔽框内\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\subsection{复用限制}
-十个采集地点的地理范围有限。不同地点的采集季节也有差异，现有归档缺少可用于分离地点和季节影响的重复观测。无法据此判断方法在雾天、雨天或夜间的表现。进行跨光谱匹配时，建议先查看局部位移记录和可判定比例，再确定容许误差。图像接缝、场景深度突变和曝光间隔内的物体运动都可能影响局部对应关系。若用于定量辐射分析，现有数据缺少恢复绝对反射率所需的曝光元数据、系统光谱响应和定标信息。
+\section{技术验证}\label{sec:tech}
+本节从三个层面检验M-SWIR-RGB的技术质量与科学可用性：（1）第~\ref{sec:geom-val}~节通过流水线特征匹配留出残差、波段内几何残差与网络输入尺度灰度互相关检验空间配准一致性；（2）第~\ref{sec:quality-bands}~节量化各波段数字量分布、裁剪效应及波段相关结构的物理来源；（3）第~\ref{sec:bench-overview}--\ref{sec:calibration}~节通过两套定位互补的基准轨道与目标域校准实验，全面验证数据集在跨光谱生成任务上的表现、划分敏感性及适用边界。
+
+\subsection{几何配准一致性：流水线残差、纹理尺度与自动对齐检查}\label{sec:geom-val}
+\subsubsection{流水线级特征匹配留出残差与束调整诊断}
+全部十个地点均通过了成图构建的自动几何质量验收（表~\ref{tab:geom-diag-zh}）。在全局位姿图上，C2、C5、C8与C9四处场景经单应全局束调整后，训练集特征配准RMS分别由优化前的2.26、0.42、1.36、0.73像素降至优化后的0.67、0.41、0.84、0.47像素（对应20\%独立特征留出集的P95误差为\GeomBaHoldoutMin--\GeomBaHoldoutMax\,px）。在最终成图上，RGB与几何锚点B1之间的独立留出特征点P95残差在十个地点上处于\GeomRgbBOnePrevMin--\GeomRgbBOnePrevMax{}预览像素（1200像素长边预览网格；换算至成图输出像素为\GeomRgbBOneOutMin--\GeomRgbBOneOutMax\,px，其中C5因8121像素长画幅对应输出放大倍数较高），单位变换角点偏移不超过\GeomCornerPrevMax{}预览像素；五个分时曝光SWIR子波段两两之间的最大波段内残差P95跨度为\GeomIntraSwirMin--\GeomIntraSwirMax{}输出像素（折算约合1.09--1.95个原生SWIR像元），共同覆盖区域占未裁切画布的\GeomCovMin\%--\GeomCovMax\%。
+
+需要强调的是，上述特征点留出残差衡量的是流水线内部SIFT特征可匹配纹理区域的几何自洽性。为避免“以SIFT配准再以SIFT验证”的方法同源性并覆盖全部15对模态，本文进一步在十个地点的\AuditTotalTiles{}个有效$256\times256$图块上开展独立于SIFT的\textbf{Sobel梯度幅值亚像素DFT相位相关审计}（10倍上采样\cite{guizar2008}，覆盖全部15对模态共\AuditTotalChecks{}次检测，梯度相关门槛$r_{\mathrm{grad}}\ge0.25$，可判定率\AuditJudgeablePct\%；图~\ref{fig:geom-15pair-zh}，15对模态明细见补充表~S14）。结果显示：10对SWIR--SWIR波段间中位残差仅\textbf{\AuditSwirSwirMed{}输出像素}（约0.16个原生SWIR像元，RMSE \AuditSwirSwirRmse\,px，P95 \AuditSwirSwirPnineFive\,px，91.5\%落入2\,px内），高纹理与低纹理分层几乎一致（\AuditSwirHiMed{}对\AuditSwirLoMed\,px）；5对RGB--SWIR跨模态中位残差为\textbf{\AuditRgbSwirMed{}输出像素}（约0.74个原生SWIR像元、4:1输入尺度约0.59\,px，RMSE \AuditRgbSwirRmse\,px，P95 \AuditRgbSwirPnineFive\,px，高/低纹理\AuditRgbHiMed/\AuditRgbLoMed\,px）。该独立自动审计虽消除了SIFT同源性，但仍属算法自动检查而非盲法人工控制点仲裁（配套盲法人工标定模板与评估脚本已随发布包提供）。
+
+\begin{table}[htbp]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{十个地点的流水线几何配准诊断（来源：\texttt{acquisition\_provenance.csv}与\texttt{scene\_quality\_summary.csv}）。}\label{tab:geom-diag-zh}
+\vspace{1pt}{\footnotesize\noindent BA前后RMS与角点偏移以长边1200像素预览网格计；RGB--B1留出P95同时给出预览像素与按$\max(W,H)/1200$换算的输出像素；SWIR波段内P95为五个SWIR子波段配对中的最大P95输出像素残差；共同覆盖率为裁切前六模态同时有效区域占比。\par}
+\input{generated/geom_diagnostics_zh.tex}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{figures/zh/geom_15pair_audit_zh.pdf}
+\caption{独立于流水线SIFT的全15对模态亚像素梯度相位相关审计。\textbf{a}，十个地点$\times$15对模态的中位亚像素位移热图（红色虚线区分RGB--SWIR与SWIR--SWIR）；\textbf{b}，按梯度纹理能量高低分层的残差对比。\label{fig:geom-15pair-zh}}
+\end{figure}
+
+\subsubsection{网络输入尺度上的纹理统计与窗口级自动对齐检查}\label{sec:quality-scale}\label{sec:quality-align}
+由于生成模型直接处理裁切窗口而非整幅拼接图，表~\ref{tab:quality-scale-zh}比较了三组$256\times256$输入单元：对照数据集\cite{chen2026thesis}的现成图块（3{,}715个）；M-SWIR-RGB的4:1窗口（$1024\times1024$双三次缩至$256\times256$，每窗口像素对应约1.25个原生RGB像元与0.39个原生SWIR像元，共3{,}552个）；以及1:1窗口（成图原生裁切$256\times256$，共3{,}886个）。4:1窗口与对照图块的纹理尺度高度吻合（SWIR lag-1为\ScaleMsLagOne{}对\ScaleChenLagOne，频谱重心为\ScaleMsPsd{}对\ScaleChenPsd），而1:1窗口仅覆盖约$25\times25$个原生SWIR像元（SWIR过采样约10倍），使lag-1升至\ScaleNativeLagOne、频谱重心降至\ScaleNativePsd，因此4:1窗口更适合作为轨道A的默认采样单元。此外，4:1窗口在RGB目标端具有更高的饱和比例（\ScaleMsRgbSat\%对\ScaleChenRgbSat\%）与通道间相关（\ScaleMsRgbChanCorr{}对\ScaleChenRgbChanCorr）。
+
+对每个窗口的SWIR与RGB灰度图执行去均值、加Hann窗的$\pm16$像素FFT循环互相关检查\cite{reddy1996,guizar2008}（表~\ref{tab:quality-scale-zh}，逐地点详表见补充表~S1）：在4:1窗口上，零位移相关与峰值相关均值为\ScaleMsAbCorr{}和\ScaleMsAbPeak（比值\ScaleMsAbRatio\%，与对照归档\ScaleChenAbRatio\%相近）；\ScaleMsPeakWeakPct\%的窗口因对比度偏低未能达到$r_{\mathrm{p}}\geq0.2$的可判定门槛（平均SWIR标准差\ScaleMsWeakStd{}对\ScaleMsStrongStd，集中于农田或暗阴影植被地点\SceneWeakMaxName{}\,\SceneWeakMax\%与\SceneWeakSecondName{}\,\SceneWeakSecond\%）。在83.1\%可判定4:1窗口中，\textbf{峰值落入零位移中心$3\times3$邻域（$\pm0.39$原生SWIR像元）的比例达\ScaleMsPeakWithinOnePxStrong\%}，与对照归档（\ScaleChenPeakWithinOnePxStrong\%）基本一致（各场景跨度\SceneAlignMinName{}\,\SceneAlignMin\%至\SceneAlignMaxName{}\,\SceneAlignMax\%）；1:1窗口落入4输出像素邻域的比例为\ScaleNativePeakWithinFourPx\%。
+
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{三组输入单元的纹理尺度与模态间灰度相关统计。}\label{tab:quality-scale-zh}
+\vspace{1pt}{\footnotesize\noindent 灰度取三通道均值。lag-1为水平与垂直相邻像素相关的平均，频谱重心单位为周/像素。$^{*}$末列以峰值相关$r_{\mathrm{p}}\geq0.2$的窗口为分母，统计互相关峰落入指定邻域的比例：对照图块与4:1窗口取零位移处$3\times3$邻域；$^{\dagger}$1:1窗口取峰值偏移欧氏距离四舍五入后不超过4像素的邻域。\par}
+\input{generated/bench_quality_scale_20261124_zh.tex}
+\end{table}
+
+\subsection{逐波段数字量分布、裁剪效应与光谱相关性物理成因}\label{sec:quality-bands}\label{sec:quality-corr}
+图~\ref{fig:band-hist-zh}与表~\ref{tab:quality-bands-zh}展示了十个地点各模态的八位数字量分布特征。B1--B5的场景均值由B1（\BandBOneMeanMin--\BandBOneMeanMax）与B2（\BandBTwoMeanMin--\BandBTwoMeanMax）向B3--B5（\BandBThreeMeanMin--\BandBFourMeanMax）递减。上限裁剪（$\mathrm{DN}=255$）在B1最显著（十地点合并\BandBOneSat\%；\BandBOneSatTopName{}\,\BandBOneSatTop\%、\BandBOneSatSecondName{}\,\BandBOneSatSecond\%），RGB亮部饱和集中于夏季强日照场景\RgbSatMaxName（三通道最高34.6\%，见补充表~S1），暗部零裁剪则以阴影浓密的\RgbZeroMaxName{}\RgbZeroMaxChannel{}通道最高（\RgbZeroMax\%，逐地点逐模态详表见补充表~S13）。因饱和像素取值恒定，跨数据集PSNR比较必须结合饱和率解读。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{figures/zh/results_20261124/band_histograms_zh.pdf}
+\caption{十个地点的逐波段数字量分布直方图（纵轴为几何有效区域内像素比例的对数坐标；RGB三通道均值仅作参照）。\label{fig:band-hist-zh}}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\caption{五个SWIR子波段的数字量分布与相关统计（抽样自各场景几何有效区域）。}\label{tab:quality-bands-zh}
+\vspace{1pt}{\footnotesize\noindent 在成图几何有效区域内每隔7个有效像素抽取1个像素；范围为十个地点的最小值--最大值。\par}
+\input{generated/bench_quality_bands_20261124_zh.tex}
+\end{table}
+
+进一步分析十个地点上的两两Pearson相关矩阵（完整矩阵见补充表~S2）可见：B1--B2、B1--B4与B2--B4在所有地点均不低于\CorrWithinMin（中位数\CorrWithinMedian），B3--B5均不低于0.967（中位数0.989），而跨组六对最低可降至\CorrCrossMin（中位数\CorrCrossMedian）。五个SWIR波段由此按内容清晰聚为\textbf{\{B1,B2,B4\}与\{B3,B5\}两组}，而非按波长相邻顺序递变。结合图~\ref{fig:overview-zh}与表~\ref{tab:quality-bands-zh}中各波段对RGB亮度的相关范围可明晰其物理成因：B1（1025\,nm）与B2（1075\,nm）位于植被近红外--短波红外高反射高原边缘，健康绿植（C8、C9）与红叶树冠（C1）在B1/B2呈极亮白色而在可见光RGB中呈暗绿或暗红，导致B1、B2与RGB亮度在植被密集场景出现\textbf{负相关}（低至$-0.10$与$-0.17$，B4亦可在$-0.18$至$+0.83$间翻转）；相比之下，B3（1250\,nm）与B5（1650\,nm）受叶片水分/纤维素吸收与建筑阴影调制，均值更低且在全部十个场景中均与RGB亮度保持正相关（$+0.23$--$+0.79$与$+0.14$--$+0.79$），同时叠加了分通道未记录曝光参数的共同作用。
+
+\subsection{基准验证设计：双轨道协议与评估框架}\label{sec:bench-overview}
+为严格分离“已见场景重建”与“未见地点泛化”，本节采用两条定位互补的基准轨道并衔接少样本目标域校准轨道（表~\ref{tab:bench-tracks-zh}）：\textbf{轨道A}（第~\ref{sec:same-config}--\ref{sec:scale-scene}~节）直接复用同平台工作\cite{chen2026thesis}公开的TFD-GAN原始代码库（\texttt{pix2pixhd-p-noshuffle}，29个源文件SHA-256一致），在4:1窗口上（默认B123、batch 4、不固定种子、7.1万--14.2万步）验证开箱兼容性、15种输入消融、三架构对比、数据量重叠诊断与尺度效应；\textbf{轨道B}（第~\ref{sec:site-isolated}~节）在原成图网格\QualifiedWindowCount{}个$256\times256$合格窗口（步长128）上开展DRUNet、pix2pix和TFD-GAN的地点隔离五折基准（225次训练+45次随机对比，种子11、batch 8、16{,}680步、验证集早停与选波段，在\SupportPixelCount{}个共同有效像素上评价）；\textbf{轨道C}（第~\ref{sec:calibration}~节）定量考察少量目标地点配对样本的颜色校准恢复幅度与空间边界。
+
+\begin{table}[htbp]\centering\small
+\caption{技术验证中两条基准轨道与少样本校准实验的协议边界对照。}\label{tab:bench-tracks-zh}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+实验轨道 & 采样单元与空间尺度 & 划分方式 & 训练设置与检查点 & 检验的核心科学问题\\
+\midrule
+轨道A：窗口级基准（第~\ref{sec:same-config}--\ref{sec:scale-scene}~节） & 4:1窗口（1024$\to$256，3{,}552个）及1:1对照 & 随机窗口划分（另有两折场景划分A/B） & 未改原代码，默认B123，batch 4，7.1万--14.2万步，无早停 & 开箱即用兼容性、波段消融、数据量重叠诊断与尺度效应\\
+轨道B：地点隔离五折（第~\ref{sec:site-isolated}~节） & 原网格256$\times$256合格窗口（5{,}893个） & 五折地点隔离（6训/2验/2测，另有45次随机对比） & 种子11，batch 8，16{,}680步，按验证地点等权PSNR选模型与波段 & 对未见新地点的真实跨场景颜色预测能力与划分泄露幅度\\
+轨道C：目标地点校准（第~\ref{sec:calibration}~节） & 每地点10个256$\times$256配对块（占4.02\%--11.27\%） & 目标地点块拟合，排除校准块及16\,px邻域后评价 & 固定B1/B3/B4像素级最小二乘仿射/二次映射 & 少量目标地点配对监督对颜色预测的改善幅度与空间边界\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{轨道A：同配置对照与三架构兼容性}\label{sec:same-config}
+沿用TFD-GAN默认设置（\texttt{loadSize}=256、随机裁至128、Adam $2\times10^{-4}$、前100 epoch恒定后线性衰减至200 epoch；预算详表见补充表~S3），100与200 epoch各完成\MsEpHundredSeeds{}次独立训练：M-SWIR-RGB的测试PSNR达\MsEpHundredPsnrPm\,dB与\MsEpTwoHundredPsnrPm\,dB（LPIPS降至\MsEpTwoHundredLpips），对照七场景归档为\ChEpHundredPsnrPm\,dB与\ChEpTwoHundredPsnrPm\,dB（表~\ref{tab:bench-main-zh}，逐场景三次结果见补充表~S4）。100 epoch时两者三次运行区间完全不重叠（\MsEpHundredRunMin--\MsEpHundredRunMax{}对\ChEpHundredRunMin--\ChEpHundredRunMax\,dB），M-SWIR-RGB运行间方差更低，且各场景难度排序高度稳定（Spearman $\rho\geq\MsSceneRankRhoMin$，跨度\MsSceneMinPsnr--\MsSceneMaxPsnr\,dB）。因两套数据存在RGB饱和比例、通道相关性、输入波段（B123对B124）及更新步数（对照多4.7\%）差异，该对照证明的是\textbf{M-SWIR-RGB无需修改开源工程即可低方差稳定复现}。
+
+\begin{table}[htbp]\centering\small
+\caption{同一TFD-GAN实现与训练设置下两套数据的窗口级同配置对照结果。}\label{tab:bench-main-zh}
+\vspace{1pt}{\footnotesize\noindent M-SWIR-RGB默认输入B1/B2/B3，对照归档使用其标记为B1/B2/B4的图块；结果为三次独立训练的均值$\pm$样本标准差。\par}
+\input{generated/bench_main_20261124_zh.tex}
+\end{table}
+
+在相同4:1数据与划分上固定256整块输入、200 epoch与种子11重训三类生成架构（补充表~S5），DRUNet（批大小4/1分别达36.438/36.453\,dB）、TFD-GAN（29.054/27.220\,dB）与pix2pix（批大小4达25.106\,dB，批大小1因批归一化失稳降至14.836\,dB）均验证了数据集对像素回归型与条件对抗型架构的良好兼容。
+
+\subsection{轨道A：波段消融、数据预算与窗口重叠泄露诊断}\label{sec:band-ablation}\label{sec:budget}
+在相同4:1窗口与71{,}000步预算下比较全部15种单波段与三波段输入（图~\ref{fig:band-ablation-zh}，完整指标与95\%场景整群bootstrap区间见补充表~S6）：B124（24.44\,dB）与B123（\MsEpHundredPsnrPm\,dB）基本持平；仅\BandLowNames{}显著低于B123下限（降幅\BandLowDropMin--\BandLowDropMax\,dB，十场景全数偏低），其余\BandRestCount{}种组合与参照差异不超过\BandRestDiffMax\,dB。值得注意的是，像素相关性不能直接预测生成效果：B3与B5在所有场景相关均$\geq0.967$，单波段PSNR却相差\BandBThreeFiveSingleDiff\,dB；B235（24.92\,dB）表现正常而B234跌至20.76\,dB。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.8\textwidth]{figures/zh/results_20261124/band_ablation_zh.pdf}
+\caption{十五种SWIR输入的测试PSNR分布（100 epoch，4:1随机划分；散点为各场景测试窗口均值）。\label{fig:band-ablation-zh}}
+\end{figure}
+
+在对齐约71{,}000次更新预算的数据量扫描中（补充表~S7、补充图~S1），仅用25\%（710个）、50\%和75\%训练窗口分别取得\FracTwentyFivePsnrPm、\FracFiftyPsnrPm{}和\FracSeventyFivePsnrPm\,dB，与100\%全量（\MsEpHundredPsnrPm\,dB）几乎无差（延展至500 epoch升至\MsEpFiveHundredPsnr\,dB对对照\ChEpFiveHundredPsnrPm\,dB）。坐标并集核查揭示了根源：步长128滑动裁取$1024\times1024$窗口导致相邻重叠高达\textbf{87.5\%}，使得\textbf{710个测试窗口中有701个完全落入2842个训练窗口的拼接图并集内}。随机窗口划分的高分因此本质上衡量的是空间内插与场景记忆，而非跨场景泛化。
+
+\subsection{轨道A：窗口尺度效应与两折场景边界崩塌}\label{sec:scale-scene}
+将输入由4:1窗口换为1:1窗口（SWIR放大约10倍），TFD-GAN的PSNR在100与200 epoch分别骤降\NativeDropHundred{}和\NativeDropTwoHundred\,dB（降至\NativeEpHundredPsnr{}与\NativeEpTwoHundredPsnr\,dB）。进一步设立两折场景留出实验（划分A：C1--C5训/C6--C10测；划分B：反向；表~\ref{tab:bench-scene-zh}，逐场景差值见补充表~S8）：在\textbf{完全相同的共同测试窗口}上，留出对应地点使PSNR由\SceneSameRandomAPsnr{}暴跌至\SceneSameHeldAPsnr\,dB（划分A，\SceneSameWindowCountA{}窗）及由\SceneSameRandomBPsnr{}暴跌至\SceneSameHeldBPsnr\,dB（划分B，\SceneSameWindowCountB{}窗）；全留出窗仅得\SceneFoldAPsnrPm{}和\SceneFoldBPsnrPm\,dB（十场景等权由\SceneRandomEqualPsnr{}降至\SceneHeldEqualPsnr\,dB，图~\ref{fig:scene-boundary-zh}），甚至低于未经训练的灰度输入（\SceneGrayBaseAPsnr/\SceneGrayBaseBPsnr\,dB）与训练均值基线（\SceneConstBaseAPsnr/\SceneConstBaseBPsnr\,dB），尽管两模型在自身训练窗上分别达到\SceneSelfTrainAPsnrPm{}和\SceneSelfTrainBPsnrPm\,dB。输入均值/方差对齐改变幅度不超过\SceneShiftMaxChange\,dB，图~\ref{fig:heldout-examples-zh}直观展示了留出窗口上的严重伪影与伪色噪点（对照轨道A十个场景内重建视觉效果见补充图~S2）。除跨场景域偏移外，该极端崩塌亦受五地点训练集高度失衡（A折C1+C2占73\%、B折C8+C9占64\%）、秋冬/春夏物候割裂与7万步无早停过拟合叠加放大——下文轨道B将清晰印证这一点。
+
+\begin{table}[htbp]\centering\small
+\caption{随机窗口划分、两折场景划分及其参照诊断的测试结果（TFD-GAN，4:1窗口）。}\label{tab:bench-scene-zh}
+\vspace{1pt}{\footnotesize\noindent 前三行更新步数相近（71{,}000、70{,}020与70{,}620）；强度对齐指将留出输入各通道均值/方差替换为其训练场景统计量；两项不训练基线直接输出灰度输入或训练目标均值。\par}
+\input{generated/bench_scene_20261124_zh.tex}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{figures/zh/results_20261124/scene_boundary_zh.pdf}
+\caption{4:1窗口下的场景边界效应。\textbf{a}，随机窗口划分与两折场景留出的总体测试PSNR；\textbf{b}，十个场景各自的场景内PSNR对比。\label{fig:scene-boundary-zh}}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{figures/zh/results_20261124/heldout_examples_zh.pdf}
+\caption{完全相同留出测试窗口上的随机划分与场景划分TFD-GAN输出对比。\label{fig:heldout-examples-zh}}
+\end{figure}
+
+\subsection{轨道B：地点隔离五折基准与划分重叠敏感性}\label{sec:site-isolated}\label{sec:protocol-sensitivity}
+在均衡的地点隔离五折协议下（图~\ref{fig:inventory-folds}b及补充表~S9；\QualifiedWindowCount{}个原网格$256\times256$步长128合格窗口、地点等概率采样、D4增强、种子11、batch 8、16{,}680步、验证地点等权PSNR早停与选波段\cite{dodge2019,pineau2021,cawley2010}，共225次训练；各折选波段、45固定输入全表、支持度与验证曲线见补充表~S10--S13与补充图~S4），DRUNet\cite{zhang2022dpir}、pix2pix\cite{isola2017}和TFD-GAN在\SupportPixelCount{}个共同有效像素上的十地点等权PSNR分别达到\DrunetSingle--\DrunetTriple\,dB、\PixSingle--\PixTriple\,dB与\TfdSingle--\TfdTriple\,dB（表~\ref{tab:baseline-zh}、图~\ref{fig:band-selection-zh}；评价指标遵循\cite{wang2004,zhang2018lpips,luo2001ciede2000,sharma2005,huynhthu2008}）。与轨道A两折（约7.7\,dB）形成清晰桥接，轨道B依靠六地点跨季节多样性、平衡采样、D4增强及早停机制将未见地点TFD-GAN显著抬升至12.839\,dB。三波段输入使全部三类模型的平均\dE{}与LPIPS同步降低，但PSNR增益幅度小且依模型与地点而变（仅在5、7、8个地点为正）。关键发现是：在每折六个训练地点上拟合的简单像素级最小二乘仿射映射（固定B1/B3/B4达14.136\,dB，全五波段达14.108\,dB）\textbf{高于表~\ref{tab:baseline-zh}中全部深度神经网络}，证实制约零样本跨地点预测的核心瓶颈在于未定标色彩域偏移而非模型容量。
+
+\begin{table}[htbp]\centering\small
+\caption{轨道B验证集选波段后的地点隔离五折基准主表（10地点等权平均）。}\label{tab:baseline-zh}
+\vspace{1pt}{\footnotesize\noindent 所有模型均使用训练种子11在\SupportPixelCount{}共同有效像素上评价（SSIM与LPIPS按各自有效支持）；检查点与输入波段均仅由验证地点选择。\par}
+\input{generated/selected_benchmark_20261109_zh.tex}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth,height=.48\textheight,keepaspectratio]{figures/zh/results_20261109/band_selection.pdf}
+\caption{地点隔离五折基准下的三波段与单波段收益。\textbf{a}，三类模型的十地点等权PSNR；\textbf{b}，逐测试地点三波段减单波段PSNR差值热图。\label{fig:band-selection-zh}}
+\end{figure}
+
+在完全相同的窗口尺度（$256\times256$、步长128，相邻重叠50\%）、模型（pix2pix）与训练步数（16{,}680步）下执行45次随机窗口划分对比（3随机种子$\times$15输入），并在同一随机测试掩膜上配对重评分（补充图~S3），随机划分系统性偏高\textbf{+\ProtocolGain\,dB}（各地点2.632--8.113\,dB），其根源正是随机划分测试集中有\textbf{96.26\%}的有效测试像素被训练窗口直接空间覆盖\cite{roberts2017,kapoor2023}。
+
+\subsection{轨道C：少样本目标地点颜色校准、神经网络微调与未见地点定性效果}\label{sec:calibration}\label{sec:qualitative}
+固定B1/B3/B4输入，仅将仿射拟合样本从训练地点换为目标地点等间隔选取的10个$256\times256$配对图块（仅占有效面积的4.02\%--11.27\%），并在严格剔除这10块及其周围16像素缓冲区后评价剩余50万像素（表~\ref{tab:calibration-zh}、图~\ref{fig:calibration-zh}a），十地点等权PSNR便由\textbf{\CalibrationCross{}跃升至\CalibrationTarget\,dB}（+\CalibrationAffineGain\,dB），平均色差\dE{}由19.719降至12.864；引入二次项后进一步增至\CalibrationQuad\,dB（\dE{} 12.089）。将各成图沿最长边对半切分的半区迁移测试（图~\ref{fig:calibration-zh}b）显示，对侧半区拟合相比同侧下降\HalfDrop\,dB（\HalfCross{}对\HalfWithin\,dB，全图分散为16.914\,dB），明确了未定标颜色校准的同场景空间外推边界。
+
+为检验深度网络在完全相同的10图块预算下的少样本域适应能力，我们在同一批目标10图块与同一50万保留像素上对固定B1/B3/B4输入的DRUNet（UNetRes，32.6M参数）开展了五折预训练零样本、目标10块从头训练（250步）与预训练+目标10块全参数微调（150步）对照实验（表~\ref{tab:calibration-zh}，逐地点对比见补充图~S5）。结果显示：目标10块微调使DRUNet较零样本提升\textbf{\TrackCDrFtGainZs\,dB}（由\TrackCDrZsPsnr{}升至\TrackCDrFtPsnr\,dB，\dE{}由\TrackCDrZsDe{}降至\TrackCDrFtDe），在阴影与接缝显著的C9上更反超像素级二次映射（16.504对14.260\,dB）；但在其余九个地点上，全参数微调与从头训练（\TrackCDrScPsnr\,dB）均落后于仅12--30参数的仿射/二次映射逾2\,dB。这揭示了M-SWIR-RGB上一个极具启发性的开放研究问题：在仅10个空间离散目标图块的少样本条件下，大参数网络全参数微调易对局部纹理过拟合，未来方法需发展参数高效或颜色解耦的跨光谱域适应机制。定性方面，图~\ref{fig:v5-qual-zh}展示了轨道B下DRUNet在完全未见测试地点C1、C5、C8的固定窗口预测：三波段相比单波段复制明显改善材质明暗与色调层次，但无目标地点校准时仍存留可辨色相偏移，与\dE{}=20.591的量化结论相互印证。
+
+\begin{table}[htbp]\centering\small
+\caption{固定目标地点50万保留评价像素上的配对颜色校准与DRUNet少样本微调对照（固定B1/B3/B4输入）。}\label{tab:calibration-zh}
+\vspace{1pt}{\footnotesize\noindent 所有方法在各地点使用完全一致的10个目标图块（占有效面积4.02\%--11.27\%）及剔除16\,px缓冲区后的同一50万评价像素。\par}
+\input{generated/trackc_drunet_zh.tex}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth,height=.47\textheight,keepaspectratio]{figures/zh/results_20261109/paired_calibration.pdf}
+\caption{目标地点少样本颜色校准及其空间边界。\textbf{a}，整地点保留区域对比；\textbf{b}，固定二次映射在同侧、全图分散与对侧半区采样下的迁移衰减。\label{fig:calibration-zh}}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.82\textwidth,height=.62\textheight,keepaspectratio]{figures/zh/results_20261109/validation_selected_examples.pdf}
+\caption{轨道B（地点隔离五折基准）下DRUNet在C1、C5、C8固定窗口的未见地点局部预测对比（由验证集选择输入波段）。\label{fig:v5-qual-zh}}
+\end{figure}
+
+\section{使用说明}\label{sec:usage}
+使用M-SWIR-RGB开展研究时，建议遵循以下操作规范与使用边界：
+\begin{enumerate}
+\item \textbf{明确区分三类评测协议，禁止跨口径混排：}若评估场景内超分辨率或色彩重建（轨道A），可在成图上裁取$1024\times1024\to256\times256$的4:1窗口，但\textbf{必须明确披露训练集与测试集在成图上的像素重叠率}；若评估对未见新场景的泛化能力（轨道B），必须采用补充表~S9的物理地点隔离五折划分并在\texttt{usability\_masks/joint.png}上先按地点计分再跨地点等权平均，同时建议针对秋冬季（C1--C7）与春夏季（C8--C10）的季节均衡性作敏感性分析；若研究少样本目标域校准或域适应微调（轨道C），须严格屏蔽校准块及其周边缓冲区后再评价剩余区域。
+\item \textbf{波段选择与动态范围掩膜处理：}建议在训练损失与指标计算中统一应用\texttt{usability\_masks/joint.png}（$0<\mathrm{DN}<250$且排除隐私区域），避免C1（B1饱和12.5\%）、C8（RGB饱和34.6\%）或C9（蓝通道零裁剪25.9\%）的极端裁剪像素主导梯度或拉高PSNR。在SWIR波段选择时，可结合第~\ref{sec:quality-corr}~节的\{B1,B2,B4\}与\{B3,B5\}相关性分组及补充表~S6、补充表~S11的结果设计多光谱融合模块；注意LPIPS矩形支持在不同地点的覆盖率差异悬殊（C1仅1.54\%而C8达82.74\%，补充表~S12），不可将LPIPS分数视作全幅图像的均匀感知评价。
+\item \textbf{数据固有限制与核验说明：}（a）数据集规模限于同一地域的十个地面场景，未覆盖雨、雪、大雾或夜间等极端气象条件，样本量限制了纯零样本深度模型对未知色域的外推能力；（b）五个SWIR波段仅由名义滤光片规格定义，未测整机相对光谱响应曲线，且分时曝光对快速运动目标存在帧间位移，部分场景（如C9）保留单位增益拼接存在可见明暗接缝；（c）像素为未辐射定标的8位DN，且原始采集曝光与增益未随文件保存，跨场景比较不应将其当作表面反射率；（d）当前几何一致性已由流水线SIFT留出残差、独立非SIFT全15模态对梯度相位相关审计（SWIR--SWIR中位\AuditSwirSwirMed\,px、RGB--SWIR中位\AuditRgbSwirMed\,px）与4:1窗口互相关三重交叉检验，但独立盲法人工控制点测量仍待后续借助配套模板完成。
+\end{enumerate}
 
 \section*{代码可用性}
-随附的 Python 脚本可读取窗口、映射坐标并复核掩膜、采样和位移。重建拼接图时直接使用存档矩阵和增益，无需重新匹配特征点。论文源码、分析脚本和绘图数据见 \url{https://github.com/Du-x25/datasets_article}。
+数据质量统计、发布包组装校验、指标聚合及表格与图表复算脚本随论文仓库公开（\url{https://github.com/Du-x25/datasets_article}，MIT许可）。完整成图拼接配置、掩膜构建脚本及地点隔离五折评价流水线随公开数据集归档一并发布。
 
 \section*{数据可用性声明}
-M-SWIR-RGB 1.0.1 版拟在 Zenodo 按 CC BY 4.0 许可发布\cite{du2026mswirrgb_data}。预留的 DOI 为 \url{https://doi.org/10.5281/zenodo.24575028}。数据包包含经隐私筛查的选定源帧及派生数据，不含早期对照归档和未入选的彩色源帧。
+M-SWIR-RGB的完整数据集包\cite{du2026mswirrgb_data}（含60幅六模态8位TIFF成图、840幅已完成隐私核查与脱敏的选中源帧、采集与几何元数据、动态范围与隐私掩膜、地点隔离划分及评价支持文件；三个模块化ZIP归档与顶层清单共775\,MiB，解压全量1{,}109个SHA-256校验文件约1.26\,GiB）已存缴于Zenodo（DOI：\url{https://doi.org/10.5281/zenodo.24575028}），数据采用CC~BY~4.0许可，配套代码采用MIT许可。论文代码仓库（\url{https://github.com/Du-x25/datasets_article}）公开论文源稿、插图、最小数值汇总及复算校验脚本，不含完整影像归档与模型权重。
 
 \section*{致谢}
-感谢陈启栋参与原始图像采集，并提供七场景对照归档及其学位论文中所述的 TFD-GAN 实现\cite{chen2026thesis}。
+感谢陈启栋参与原始数据采集，并提供文献\cite{chen2026thesis}的TFD-GAN实现与对照数据集。
 
 \section*{作者贡献}
-杜虎和刘晓提出研究构想并设计研究方法。杜虎负责数据整理与分析、研究实施、软件开发、图件制作和论文初稿撰写。刘晓负责研究指导和项目管理。杜丽丽参与数据整理和研究实施。刘晓和杜丽丽提供研究资源并修订论文。杜虎、刘晓和杜丽丽共同开展数据验证。崔虎参与数据整理。
+杜虎：概念构思、数据整理、形式分析、调查研究、方法设计、软件实现、验证、可视化和初稿撰写。刘晓：概念构思、方法设计、项目管理、资源提供、指导、验证和稿件审阅与修改。杜丽丽：数据整理、调查研究、资源提供、验证和稿件审阅与修改。崔虎：数据整理。
 
 \section*{基金项目}
-本数据描述论文的数据整理和稿件准备工作未获得额外的专项经费支持。
+本Data Descriptor的整理与撰写未获得新增专项经费资助。
 
 \section*{利益冲突}
-作者声明不存在利益冲突。
+作者声明不存在竞争性利益。
 
 \renewcommand{\bibfont}{\small}
 \setlength{\bibsep}{2pt}

@@ -1,21 +1,33 @@
-# Data Descriptor submission to *Scientific Data*
+# Cover Letter — *Scientific Data* Data Descriptor Submission
+
+**Date:** [Insert submission date]  
+**To:** The Editors, *Scientific Data*  
+**Manuscript Title:** M-SWIR-RGB: Scene-Level Paired RGB and Five-Band Short-Wave Infrared Dataset for Cross-Spectral Synthesis  
+**Article Type:** Data Descriptor  
+**Authors:** Hu Du, Xiao Liu, Lili Du, and Hu Cui  
+**Corresponding Authors:** Hu Du (du-x@mail.ustc.edu.cn) and Xiao Liu (liux@aiofm.ac.cn)
+
+---
 
 Dear Editors,
 
-Please consider our manuscript, “Paired visible and five-band shortwave infrared image mosaics from ten outdoor sites”, for publication as a Data Descriptor in *Scientific Data*.
+We are pleased to submit our Data Descriptor manuscript titled **"M-SWIR-RGB: Scene-Level Paired RGB and Five-Band Short-Wave Infrared Dataset for Cross-Spectral Synthesis"** for consideration in *Scientific Data*.
 
-A researcher comparing infrared bands needs to know which pixels show the same location, which measurements can be used together, and whether a test image shares content with the training set. In an earlier window-based partition of these mosaics, the combined training footprints covered 701 of 710 test windows in full. Our release makes that overlap measurable and provides five alternative partitions that keep each site intact.
+Short-wave infrared (SWIR, 900–1700 nm) imaging is increasingly deployed in ground-level, autonomous, and UAV perception systems because of its strong material reflectance contrasts and reduced atmospheric scattering. However, supervised cross-spectral SWIR-to-RGB synthesis has long lacked an open, traceable, scene-level resource with multiple narrow SWIR sub-bands registered to visible RGB on identical spatial support. Existing public datasets either offer only a single broadband SWIR channel, suffer depth-dependent baseline parallax from separate camera apertures, or release unlinked patches without source-frame provenance or site-disjoint evaluation protocols.
 
-M-SWIR-RGB links 840 selected source frames to 60 mosaics through a transformation for every frame. Researchers can project a feature from a single exposure onto the common grid, repeat the rendering and compare bands over the same valid pixels. We report the distribution of local displacements alongside the number of comparisons that support an estimate. The release includes the unsuccessful checks so that users can judge whether the alignment is adequate for their task.
+In this Data Descriptor, we introduce **M-SWIR-RGB**, comprising:
+- **60 registered six-modality uncompressed eight-bit TIFF mosaics** (RGB plus five nominal 50 nm narrow-band SWIR sub-bands, B1–B5) and **840 deterministically selected source frames** across **10 distinct physical ground sites** (140 overlapping camera positions), acquired on a common-aperture dichroic beamsplitting platform that optically suppresses baseline parallax.
+- **Complete FAIR provenance and usability support**, including SHA-256 checksum manifests (1,109 verified files), acquisition date provenance records, pipeline geometric optimization diagnostics (bundle adjustment RMS, cross-modal RGB–B1 holdout P95 residuals, and intra-SWIR sub-band P95 residuals), an independent non-SIFT gradient-domain sub-pixel phase-correlation audit across all 15 modality pairs (median 0.51 px SWIR–SWIR and 2.37 px RGB–SWIR), dynamic-range masks ($0 < \mathrm{DN} < 250$), and complete privacy redaction (seven C10 vehicle licence plates directly redacted across all six mosaics, plus frame-level privacy screening of all 840 selected source frames with all eight visible C10 vehicles redacted across RGB and B1–B5).
+- **Transparent, multi-protocol technical validation** separating three distinct operating regimes: (i) Track A window-level compatibility and sub-band ablation with unmodified open-source architectures (TFD-GAN, DRUNet, pix2pix), exposing how random 4:1 window splits place 701 of 710 test windows inside the training union; (ii) Track B balanced site-disjoint five-fold cross-validation across 225 trained models plus 45 random-split controls, quantifying a +4.435 dB spatial-overlap inflation and revealing why uncalibrated cross-site colour shift limits zero-shot neural generalization; and (iii) Track C few-shot target-site colour calibration (recovering affine PSNR from 14.113 to 16.502 dB and quadratic to 16.715 dB with 10 paired target patches) compared directly against ten-patch full-parameter DRUNet fine-tuning on the identical 500,000 held-out pixels per site (+1.070 dB over zero-shot to 14.448 dB, surpassing pixel calibration on seam-heavy C9 while exposing full-network overfitting on the remaining nine sites).
 
-The manuscript describes its relationship to the three-band study by Chen and colleagues in *Applied Optics* (2026, doi 10.1364/AO.590489). We identified shared scene content at seven sites by matching archived colour patches. The present resource includes three additional locations and supplies five infrared bands, frame provenance, common masks and site-level evaluation splits for all ten sites. We make no claim that the earlier patches identify individual exposures.
+**Data Availability & Repository Status:**  
+All data analysis, manifest verification, release-packaging, and manuscript table/figure regeneration scripts are openly maintained under the MIT license at `https://github.com/Du-x25/datasets_article`. The complete M-SWIR-RGB dataset v1.0.0 (775 MiB across three modular ZIP archives plus top-level manifests; 1.26 GiB unpacked across 1,109 SHA-256-verified files; CC BY 4.0) is deposited in **Zenodo** with permanent DOI `https://doi.org/10.5281/zenodo.24575028` (currently held in reserved-DOI draft / [insert reviewer private access link if published as restricted for peer review], and ready for full public release upon publication). All 60 mosaics and 840 selected source frames have completed privacy screening and pixel-level licence-plate redaction prior to upload.
 
-We have prepared version 1.0.1 for Zenodo under the reserved DOI 10.5281/zenodo.24575028. The data are intended for release under CC BY 4.0. The Methods describe the use of OpenAI Codex in preparing the text, analysis code and figures. The images are camera observations.
+We confirm that this work is original, has not been published elsewhere, is not under consideration by another journal, and that all authors have approved the manuscript and declare no competing interests. We believe M-SWIR-RGB will serve as a transparent, rigorous benchmark resource for the cross-spectral imaging, multimodal vision, and remote-sensing communities.
 
-Thank you for considering our manuscript.
+Thank you for your time and consideration.
 
 Sincerely,
 
-Hu Du and Xiao Liu<br>
-Corresponding authors<br>
-du-x@mail.ustc.edu.cn and liux@aiofm.ac.cn
+**Hu Du** and **Xiao Liu** (on behalf of all authors)  
+University of Science and Technology of China & Anhui Institute of Optics and Fine Mechanics, Hefei Institutes of Physical Science, Chinese Academy of Sciences

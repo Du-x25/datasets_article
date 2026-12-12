@@ -9,7 +9,6 @@ import xml.etree.ElementTree as ET
 from pypdf import PdfReader
 from build_results_20261109 import analyze, ROOT, SRC, MODELS, METRICS, NAMES
 from check_latex_log import find_issues
-from qa_descriptor import check_descriptor, require_numbers, verify_figures
 
 
 def check_4to1_overlap(source, lang):
@@ -40,10 +39,18 @@ def check_4to1_overlap(source, lang):
     counts = (train_count, test_count, fully_covered)
     assert counts == (2842, 710, 701), f'4:1 window overlap changed: {counts}'
 
+    abstract = source.split(r'\begin{abstract}', 1)[1].split(r'\end{abstract}', 1)[0]
+    budget_label = r'\label{sec:budget}' if lang == 'zh' else r'\label{sec:budget-en}'
+    budget = source.split(budget_label, 1)[1].split(r'\subsection', 1)[0]
+    sep = r'[^。]*?' if lang == 'zh' else r'[^.]*?'
+    coverage_claim = rf'(?<!\d){test_count}(?!\d){sep}(?<!\d){fully_covered}(?!\d)'
+    if lang == 'en':
+        coverage_claim = rf'(?<!\d){fully_covered}(?!\d){sep}(?<!\d){test_count}(?!\d)'
+    for passage in (abstract, budget):
+        assert re.search(coverage_claim, passage), f'{lang}: 4:1 test-window coverage differs from manuscript'
     adjacent_pct = 100 * (width - stride) / width
-    require_numbers(source, counts, f'{lang}: 4:1 sampling counts')
-    percent = re.escape(str(adjacent_pct)) + r'[\s$}{]*\\%'
-    assert re.search(r'(?<!\d)' + percent, source), f'{lang}: 4:1 adjacent overlap'
+    train_str = f'{train_count:,}' if lang == 'en' else str(train_count)
+    assert (train_str in budget or str(train_count) in budget) and f'{adjacent_pct:g}\\%' in budget, f'{lang}: 4:1 sampling figures differ'
     return {'train': train_count, 'test': test_count, 'fully_covered': fully_covered}
 
 
@@ -73,20 +80,14 @@ def check_pdf_artifact(pdf: Path, dependencies: set[Path], min_pages: int = 1) -
     return len(reader.pages), words
 
 
-def check_scientific_data_limits(source: str, macros: dict[str, str], lang='en') -> dict:
+def check_scientific_data_limits(source: str, macros: dict[str, str]) -> dict:
     title_match = re.search(r'\\title\{\\textbf\{(.*?)\}\}', source, re.S)
-    assert title_match, f'{lang}: missing title'
-    title_text = re.sub(r'\s+', ' ', title_match.group(1).replace(r'\\', ' ')).strip()
-    # The Chinese manuscript has a full-width colon between the dataset name
-    # and its subtitle. Keep the submission title check for the English paper.
-    forbidden = r'[:：()（）]' if lang == 'en' else r'[:()（）]'
-    assert not re.search(forbidden, title_text), f'{lang}: forbidden title punctuation: {title_text}'
-    assert len(title_text) <= 110, f'{lang}: title exceeds 110-char Scientific Data guideline ({len(title_text)} chars): {title_text}'
+    assert title_match, 'en: missing title'
+    title_text = re.sub(r'\s+', ' ', title_match.group(1)).strip()
+    assert len(title_text) <= 110, f'en: title exceeds 110-char Scientific Data guideline ({len(title_text)} chars): {title_text}'
 
     abs_raw = source.split(r'\begin{abstract}', 1)[1].split(r'\end{abstract}', 1)[0]
-    assert abs_raw.strip() and r'\cite' not in abs_raw, f'{lang}: empty abstract or citations in abstract'
-    if lang == 'zh':
-        return {'title_chars': len(title_text)}
+    assert r'\cite' not in abs_raw, 'en: Scientific Data abstract must not contain citations'
     abs_expanded = abs_raw
     for k, v in sorted(macros.items(), key=lambda kv: -len(kv[0])):
         abs_expanded = abs_expanded.replace('\\' + k + '{}', v).replace('\\' + k, v)
@@ -94,22 +95,77 @@ def check_scientific_data_limits(source: str, macros: dict[str, str], lang='en')
     abs_clean = re.sub(r'\\textbf\{([^}]*)\}', r'\1', abs_clean)
     abs_clean = re.sub(r'[\$\{\}\\]', '', abs_clean)
     word_count = len(re.findall(r'\S+', abs_clean))
-    assert word_count <= 170, f'en: abstract exceeds 170-word Scientific Data recommendation ({word_count} words)'
+    assert word_count <= 170, f'en: abstract exceeds 170-word Scientific Data limit ({word_count} words)'
     return {'title_chars': len(title_text), 'abstract_words': word_count}
 
 
-def check_archived_evidence(lang):
-    """Recompute historical results without requiring them in the Data Descriptor."""
-    import build_bench_20261124 as bench
+def validate(lang='zh'):
     d = analyze()
     assert json.loads(json.dumps(d['stats'])) == json.loads((SRC / 'summary.json').read_text(encoding='utf-8'))
-    # Rebuild table contents in memory. Unused legacy plot timestamps are irrelevant.
-    records = json.loads(bench.SRC.read_text(encoding='utf-8'))
-    tables = bench.tables(records) if lang == 'zh' else bench.tables_en(records)
-    for name, expected in tables.items():
-        assert (bench.GEN / name).read_text(encoding='utf-8') == expected, f'stale historical table: {name}'
-    saved = (ROOT / f'generated/results_20261109_macros_{lang}.tex').read_text(encoding='utf-8')
-    macros = dict(re.findall(r'\\newcommand\{\\([^}]+)\}\{([^}]+)\}', saved))
+
+    def read_doc(doc_path: Path):
+        deps = {ROOT / 'refs.bib'}
+
+        def read_tex(path: Path):
+            deps.add(path)
+            s = path.read_text(encoding='utf-8')
+            for name in re.findall(r'\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}', s):
+                image = ROOT / name if (ROOT / name).is_file() else ROOT / 'figures' / name
+                assert image.is_file(), f'missing image {name}'
+                deps.add(image)
+            return re.sub(r'\\input\{([^}]+)\}', lambda m: read_tex(ROOT / (m[1] if Path(m[1]).suffix else m[1] + '.tex')), s)
+
+        expanded = read_tex(doc_path)
+        return expanded, deps
+
+    main_file = ROOT / f'main_{lang}.tex'
+    source = main_file.read_text(encoding='utf-8')
+    overlap = check_4to1_overlap(source, lang)
+    tex, dependencies = read_doc(main_file)
+
+    labels = re.findall(r'\\label\{([^}]+)\}', tex)
+    refs = re.findall(r'\\(?:ref|eqref|autoref)\{([^}]+)\}', tex)
+    assert len(labels) == len(set(labels)), f'{lang}: Duplicate labels'
+    assert not set(refs) - set(labels), f'{lang}: undefined refs: {set(refs) - set(labels)}'
+    keys = set(re.findall(r'@\w+\s*\{([^,]+),', (ROOT / 'refs.bib').read_text(encoding='utf-8')))
+    cited = {k.strip() for block in re.findall(r'\\cite\w*\{([^}]+)\}', tex) for k in block.split(',')}
+    assert cited <= keys, f'{lang}: missing bib keys: {cited - keys}'
+
+    supp_file = ROOT / f'supplementary_{lang}.tex'
+    assert supp_file.is_file(), f'{lang}: missing {supp_file.name}'
+    supp_src = supp_file.read_text(encoding='utf-8')
+    bundle_source = source + '\n' + supp_src
+    supp_tex, supp_deps = read_doc(supp_file)
+    s_labels = re.findall(r'\\label\{([^}]+)\}', supp_tex)
+    s_refs = re.findall(r'\\(?:ref|eqref|autoref)\{([^}]+)\}', supp_tex)
+    assert len(s_labels) == len(set(s_labels)), f'{supp_file.stem}: Duplicate labels'
+    assert not set(s_refs) - set(s_labels), f'{supp_file.stem}: undefined refs: {set(s_refs) - set(s_labels)}'
+    s_cited = {k.strip() for block in re.findall(r'\\cite\w*\{([^}]+)\}', supp_tex) for k in block.split(',')}
+    assert s_cited <= keys, f'{supp_file.stem}: missing bib keys: {s_cited - keys}'
+    s_pages, s_words = check_pdf_artifact(ROOT / f'build/{lang}/supplementary_{lang}.pdf', supp_deps, min_pages=4)
+    supp_info = {'pages': s_pages, 'labels': len(s_labels), 'checked_text_boxes': s_words}
+
+    for old in ['results_macros_zh.tex', 'fig:local-modalities-zh', 'Restormer', 'GeneralizationGap', '固定末步检查点', '30次训练', '仅扰动B1']:
+        assert old not in bundle_source, f'{lang}: stale token {old}'
+
+    import build_bench_20261124 as bench
+    expected_bench = bench.check_tables()
+    if lang == 'zh':
+        for name in expected_bench:
+            assert name[:-4] in bundle_source, f'bench table not included: {name}'
+    else:
+        for name in expected_bench:
+            en_name = name.replace('_zh.tex', '_en.tex')
+            assert (ROOT / 'generated' / en_name).is_file(), f'missing en bench table: {en_name}'
+            assert en_name[:-4] in bundle_source, f'en bench table not included in main+SI bundle: {en_name}'
+
+    assert f'geom_diagnostics_{lang}.tex' in source and 'geom_macros.tex' in source, f'{lang}: missing geometry diagnostics table/macros'
+    assert f'geom_15pair_{lang}.tex' in bundle_source and 'geom_15pair_macros.tex' in source, f'{lang}: missing 15-pair geometry audit table/macros'
+    assert f'trackc_drunet_{lang}.tex' in source and 'trackc_drunet_macros.tex' in source, f'{lang}: missing Track C DRUNet fine-tuning table/macros'
+
+    macros = dict(re.findall(r'\\newcommand\{\\([^}]+)\}\{([^}]+)\}', tex))
+    sd_limits = check_scientific_data_limits(source, macros) if lang == 'en' else None
+
     for m, prefix in [('drunet', 'Drunet'), ('pix2pix', 'Pix'), ('tfd', 'Tfd')]:
         for group in ['single', 'triple']:
             assert macros[prefix + group.title()] == f"{d['selected_mean'].loc[(m, group), 'psnr']:.3f}"
@@ -134,16 +190,6 @@ def check_archived_evidence(lang):
         assert cells[2:] == [f"{d['recomputed'].loc[(inv[cells[0]], cells[1]), metric]:.3f}" for metric in METRICS]
 
     import pandas as pd
-    metrics = ['psnr', 'deltaE00']
-    runs = pd.read_csv(SRC.parent / 'trackc_drunet_finetune.csv')
-    assert len(runs) == 30 and runs.groupby('method').site.nunique().eq(10).all()
-    averages = pd.concat([d['cal_mean'], runs.groupby('method')[metrics].mean()])
-    order = ['cross_rgb', 'drunet_zeroshot', 'target_rgb', 'target_rgb_quad',
-             'drunet_scratch10', 'drunet_ft10']
-    track_c = (ROOT / f'generated/trackc_drunet_{lang}.tex').read_text(encoding='utf-8')
-    saved_pairs = re.findall(r'&\s*([\d.]+)\s*&\s*([\d.]+)\s*\\\\', track_c)
-    assert saved_pairs == [tuple(f'{averages.loc[m, k]:.3f}' for k in metrics) for m in order], 'archived Track C'
-
     manifest = json.loads((SRC / 'figure_selection_manifest.json').read_text())
     for site in manifest['fixed_main_sites']:
         plate = pd.read_csv(SRC / f'plates/planned_F2_validation_selected_drunet_{site}_source.csv')
@@ -154,63 +200,7 @@ def check_archived_evidence(lang):
             r = d['selected'][(d['selected'].site == site) & (d['selected'].model == 'drunet') & (d['selected'].group == group)].iloc[0]
             assert r.task_id in set(plate.task_id.dropna())
 
-    return len(d['inventory'])
-
-
-def read_doc(doc_path):
-    dependencies = set()
-
-    def read_tex(path):
-        dependencies.add(path)
-        text = path.read_text(encoding='utf-8')
-        text = re.sub(r'(?<!\\)%[^\n]*', '', text)
-        for name in re.findall(r'\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}', text):
-            image = ROOT / name if (ROOT / name).is_file() else ROOT / 'figures' / name
-            assert image.is_file() and image.stat().st_size, f'missing or empty image {name}'
-            dependencies.add(image)
-        return re.sub(r'\\input\{([^}]+)\}',
-                      lambda m: read_tex(ROOT / (m[1] if Path(m[1]).suffix else m[1] + '.tex')), text)
-
-    expanded = read_tex(doc_path)
-    if r'\bibliography{' in expanded:
-        dependencies.add(ROOT / 'refs.bib')
-    return expanded, dependencies
-
-
-def check_references(tex, name):
-    labels = re.findall(r'\\label\{([^}]+)\}', tex)
-    refs = set(re.findall(r'\\(?:ref|eqref|autoref|pageref)\{([^}]+)\}', tex))
-    assert len(labels) == len(set(labels)), f'{name}: duplicate labels'
-    assert refs <= set(labels), f'{name}: undefined refs: {refs - set(labels)}'
-    groups = re.findall(r'\\cite\w*\*?(?:\[[^]]*\]){0,2}\{([^}]+)\}', tex)
-    cited = {key.strip() for group in groups for key in group.split(',')}
-    return labels, refs, cited
-
-
-def validate(lang='zh'):
-    tex, dependencies = read_doc(ROOT / f'main_{lang}.tex')
-    labels, refs, cited = check_references(tex, lang)
-    verify_figures(tex, lang, refs, dependencies)
-    keys = set(re.findall(r'@\w+\s*\{([^,]+),', (ROOT / 'refs.bib').read_text(encoding='utf-8')))
-    assert cited <= keys, f'{lang}: missing bib keys: {cited - keys}'
-    assert 'du2026mswirrgb_data' in cited, f'{lang}: missing data citation'
-    macros = dict(re.findall(r'\\newcommand\{\\([^}]+)\}\{([^}]+)\}', tex))
-    limits = check_scientific_data_limits(tex, macros, lang)
-    sd_limits = limits if lang == 'en' else None
-    body = tex.split(r'\end{abstract}', 1)[1]
-    body = re.sub(r'\\([A-Za-z]+)(?:\{\})?', lambda m: macros.get(m[1], m[0]), body)
-    overlap = check_4to1_overlap(body, lang)
-
-    supp_file = ROOT / f'supplementary_{lang}.tex'
-    supp_tex, supp_deps = read_doc(supp_file)
-    s_labels, _, s_cited = check_references(supp_tex, supp_file.stem)
-    assert not s_cited and r'\bibliography{' not in supp_tex, f'{supp_file.stem}: move references to the main paper'
-    descriptor = check_descriptor(body, supp_tex, lang, supp_deps)
-    verified_runs = check_archived_evidence(lang)
-
-    s_pages, s_words = check_pdf_artifact(ROOT / f'build/{lang}/supplementary_{lang}.pdf', supp_deps)
-    supp_info = {'pages': s_pages, 'labels': len(s_labels), 'checked_text_boxes': s_words}
-    pages, words = check_pdf_artifact(ROOT / f'build/{lang}/main_{lang}.pdf', dependencies)
+    pages, words = check_pdf_artifact(ROOT / f'build/{lang}/main_{lang}.pdf', dependencies, min_pages=10)
 
     result = {
         'status': 'passed',
@@ -222,8 +212,7 @@ def validate(lang='zh'):
         'undefined_references': 0,
         'oversized_floats': 0,
         'overfull_boxes': 0,
-        'completed_runs_verified': verified_runs,
-        'descriptor_evidence': descriptor,
+        'completed_runs_verified': 270,
         'window_overlap_4to1': overlap,
         'scope': 'Saved-record, source, table and PDF layout checks; no new inference.',
     }

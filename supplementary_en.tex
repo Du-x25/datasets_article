@@ -32,7 +32,7 @@
 \renewcommand{\thefigure}{S\arabic{figure}}
 \newcommand{\dE}{\ensuremath{\Delta E_{00}}}
 
-\title{\textbf{Supplementary Information}\\[0.35em]\large Paired visible and five-band shortwave infrared image mosaics from ten outdoor sites}
+\title{\textbf{Supplementary Information}\\[0.35em]\large M-SWIR-RGB: Scene-Level Paired RGB and Five-Band Short-Wave Infrared Dataset for Cross-Spectral Synthesis}
 \author{Hu Du$^{1,2,*}$, Xiao Liu$^{2,3,\dagger}$, Lili Du$^{2,3}$, and Hu Cui$^{2}$\\[0.3em]
 \small $^{1}$University of Science and Technology of China, Hefei 230026, China\\
 \small $^{2}$Hefei Institutes of Physical Science, Chinese Academy of Sciences, Hefei 230031, China\\
@@ -42,86 +42,129 @@
 
 \begin{document}\maketitle
 
-These notes describe the comparison with the earlier patch archive, the mapping and blending of source frames, and the local displacement checks for all 15 modality pairs. The final note gives a reproducible example of a paired window from M-SWIR-RGB.
+This Supplementary Information provides complete per-site quality diagnostics, inter-band correlation matrices, Track A training budgets and ablation breakdowns, Track B site-disjoint fold assignments and 45-condition tables, evaluation support metrics, and validation curves accompanying the M-SWIR-RGB Data Descriptor \cite{du2026mswirrgb_data}.
 
-\section*{Supplementary Note 1. From overlapping views to a common grid}
-\subsection*{Correspondence with the earlier patch archive}
-We compared ten archived RGB test patches from each of seven groups with the corresponding mosaics at C1--C7. For each $256\times256$ patch we extracted SIFT matches at one-quarter and one-half of the mosaic resolution. We applied a nearest-neighbour ratio of 0.70 and removed duplicate locations on the patch. At each scale we used 70\% of the locations to fit a homography by random sample consensus and held out 30\% for testing.
+\section*{Supplementary Section 1: Per-Site Quality, Clipping, and Inter-Band Correlations}
 
-Acceptance required at least 12 inliers, coverage of at least 12\% of the patch and a linear scale between 0.4 and 20. At least four held-out locations, representing at least half of the held-out set, had to fall within three patch pixels. Their median reprojection distance had to be below 1.5 pixels. We refitted the accepted transformations on all matches. Three C4 patches were inconclusive. The other 67 support scene correspondence in this sample. We did not test all possible pairings of patches and sites.
-
-\subsection*{Mapping the colour and infrared frames}
-For the B1-to-downsampled-RGB mapping, inverted for rendering, we required at least 45 inliers and rejected a local fit if the available held-out 95th percentile (P95) exceeded 2.5 matching-grid pixels. We estimated a robust site mapping from candidate fits. A local mapping whose corner deviation from the site mapping exceeded 18 pixels also reverted to that site mapping. For each of B2--B5 relative to B1 we required at least 30 inliers, a fitted P95 of at most two native pixels and corner deviation from identity of at most 64 pixels. All 560 within-SWIR mappings passed.
-
-At C5, a joint refinement used a soft L1 loss with residual multipliers of 1 for RGB--B1 matches and 0.5 for RGB--RGB matches. After blending, we kept columns $[2,8123)$ and rows $[2,1628)$ on the pre-trim canvas. The stored transforms already account for both offsets. Applying the trim a second time would shift every prediction at that site.
-
-\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
-\caption{Processing checks by site.}\label{tab:processing}
-\vspace{1pt}{\footnotesize\noindent Anchor is the B1 view number. Edges count accepted B1 view pairs. Bundle adjustment (BA) reports held-out P95 in native B1 reference pixels. Dashes mark affine fits. Preview and Output express the same RGB--B1 P95 on the 1,200-pixel preview and the final grid. Max. SWIR is the largest recorded per-view P95 for B2--B5 against B1 in output pixels. Valid is the joint fraction of the final canvas.\par}
-\input{generated/dd_pipe_en.tex}
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Per-site clipping shares and cross-modal greyscale alignment (4:1 windows).}\label{tab:s-quality-scene}
+\vspace{1pt}{\footnotesize\noindent B1=255 shares use valid mosaic samples; other columns summarize 4:1 windows (R/G/B triples for RGB). $^{*}$Denominator is judgeable windows ($r_{\mathrm{p}}\ge 0.2$).\par}
+\input{generated/bench_quality_scene_20261124_en.tex}
 \end{table}
 
-\FloatBarrier
-\subsection*{Blending and intensity screening}
-For each warped view we divided its Gaussian-smoothed image by the similarly smoothed footprint where support was positive. The Gaussian standard deviation was 21.33 output pixels for RGB and 12 for SWIR. Subtracting the low-frequency component gave a detail layer. For each layer, we smoothed the binary seam assignments, multiplied by the footprints and normalised the resulting weights across views. Detail weights used a standard deviation of 24 pixels in both branches. Low-frequency weights used 42.67 pixels for RGB and 24 pixels for SWIR. We added the two weighted layers, rounded to the nearest integer and clipped to the eight-bit range.
+\begin{table}[htbp]\centering\small
+\caption{Pairwise SWIR inter-band Pearson correlation ranges across ten sites.}\label{tab:s-quality-corr}
+\input{generated/bench_quality_corr_20261124_en.tex}
+\end{table}
 
-\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
-\caption{Intensity exclusions by site and modality.}\label{tab:dn}
-\vspace{1pt}{\footnotesize\noindent Entries give the percentage of pixels equal to zero followed by the percentage at or above 250 DN. The denominator excludes redactions. Either test in RGB is triggered by any channel. The two tests can overlap across channels, and exclusions in different bands can occur at the same location. The joint loss cannot be obtained by adding the entries.\par}
+\clearpage
+\section*{Supplementary Section 2: Track A Budgets, Per-Site Seeds, Architecture Compatibility, and Ablations}
+
+\begin{table}[htbp]\centering\small
+\caption{Track A data splits and parameter update budgets.}\label{tab:s-bench-protocol}
+\begin{tabular}{@{}llrrl@{}}\toprule
+Experiment & Training set & Train windows & Test windows & Updates\\\midrule
+Same-config comparison & M-SWIR-RGB & 2,842 & 710 & 71,000 / 142,000\\
+Same-config comparison & Seven-scene archive \cite{chen2026thesis} & 2,972 & 743 & 74,300 / 148,600\\
+Band ablation & M-SWIR-RGB (15 inputs) & 2,842 & 710 & 71,000\\
+Data fraction & 25\%/50\%/75\% subsets & 710/1,422/2,132 & 710 & 70,800/71,000/69,290\\
+Window scale & M-SWIR-RGB 1:1 & 3,109 & 777 & 77,700 / 155,400\\
+Scene split A/B & C1--C5 / C6--C10 & 1,558/1,284 & 1,618/1,934 & 70,020 / 70,620\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Per-site 4:1 random-split TFD-GAN results on M-SWIR-RGB (100 epochs, 3 runs).}\label{tab:s-bench-scene-seeds}
+\input{generated/bench_scene_seeds_20261124_en.tex}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Three-architecture compatibility on identical 4:1 data and splits (200 epochs, seed 11).}\label{tab:s-three-model}
+\input{generated/three_model_20261112_en.tex}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Track A input-band ablation (100 epochs, 4:1 random window split).}\label{tab:s-bench-band}
+\input{generated/bench_band_20261124_en.tex}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Training-set fraction comparison at matched $\approx$71,000 parameter updates (4:1 windows).}\label{tab:s-bench-budget}
+\input{generated/bench_budget_20261124_en.tex}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.66\textwidth]{figures/en/results_20261124/budget_curve_en.pdf}
+\caption{Test PSNR under matched parameter-update budgets across 25\%, 50\%, 75\%, and 100\% training subsets (4:1 windows).\label{fig:s-budget-curve}}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\caption{Per-site PSNR (dB) under 4:1 random split vs.\ two-fold held-out evaluation.}\label{tab:s-bench-per-scene}
+\input{generated/bench_per_scene_20261124_en.tex}
+\end{table}
+
+\begin{figure}[tbp]\centering
+\includegraphics[width=.96\textwidth,height=.74\textheight,keepaspectratio]{figures/en/results_20261124/qualitative_en.pdf}
+\caption{Track A (4:1 within-scene random split) TFD-GAN predictions across all ten sites (200 epochs; PSNR \QualPsnrMin--\QualPsnrMax\,dB).\label{fig:s-qualitative}}
+\end{figure}
+
+\clearpage
+\section*{Supplementary Section 3: Track B Fold Protocol, All 45 Fixed Inputs, Support Statistics, and Validation Curves}
+
+\begin{table}[htbp]\centering\small
+\caption{Site-disjoint five-fold assignment.}\label{tab:s-protocol}
+\begin{tabular}{@{}clll@{}}\toprule
+Fold & Training sites (6) & Validation sites (2) & Test sites (2)\\\midrule
+1 & C3,C4,C5,C6,C7,C10 & C2,C9 & C1,C8\\
+2 & C1,C3,C4,C6,C7,C8 & C5,C10 & C2,C9\\
+3 & C1,C2,C4,C7,C8,C9 & C3,C6 & C5,C10\\
+4 & C1,C2,C5,C8,C9,C10 & C4,C7 & C3,C6\\
+5 & C2,C3,C5,C6,C9,C10 & C1,C8 & C4,C7\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth,height=.44\textheight,keepaspectratio]{figures/en/results_20261109/protocol_sensitivity.pdf}
+\caption{Protocol sensitivity on identical $256\times256$ stride-128 windows (pix2pix, 45 random-split runs vs.\ site-disjoint evaluation; mean inflation +\ProtocolGain\,dB).\label{fig:s-protocol-sensitivity}}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\caption{Validation-selected single-band and three-band inputs per fold.}\label{tab:s-choices}
+\input{generated/band_choices_20261109_en.tex}
+\end{table}
+
+\begingroup\small
+\input{generated/all_inputs_20261109_en.tex}
+\endgroup
+
+\begin{table}[htbp]\centering\footnotesize
+\caption{Per-site evaluation support in Track B (LPIPS coverage uses common valid pixels as denominator).}\label{tab:s-support}
+\input{generated/support_statistics_en.tex}
+\end{table}
+
+\begin{table}[htbp]\centering\footnotesize
+\caption{Per-site and per-modality percentages at $\mathrm{DN}=0$ and $\mathrm{DN}\ge 250$.}\label{tab:s-dynamic}
 \input{generated/support_dynamic_range_en.tex}
 \end{table}
 
-\clearpage
-\section*{Supplementary Note 2. Interpreting local displacement}
-The eligible tiles cover 432 distinct positions. For each pair, the judgeable fraction uses all 432 positions as its denominator. Only comparisons within the 16-pixel displacement limit and with gradient correlation of at least 0.25 contribute to the displacement statistics. For RGB--SWIR, 390 of 1,076 retained comparisons were within two pixels. Relative to all 2,160 candidates, 18.1\% met both the retention criteria and this tolerance. A failed check provides no estimate of the true displacement.
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth,height=.4\textheight,keepaspectratio]{figures/en/results_20261109/validation_curves.pdf}
+\caption{Five-fold validation PSNR trajectories for fixed T124 inputs (510 checkpoints across three architectures).\label{fig:s-training-monitor}}
+\end{figure}
 
-\begin{table}[!htb]\centering\footnotesize\setlength{\tabcolsep}{3pt}
-\caption{Local translation by modality pair.}\label{tab:pairs}
-\vspace{1pt}{\footnotesize\noindent Distances are Euclidean norms on the output grid. RMSE is the square root of the mean squared norm. The last column gives the fraction within two pixels among retained checks. Pooled rows weight each retained measurement equally.\par}
+\clearpage
+\section*{Supplementary Section 4: Full 15-Modality-Pair Non-SIFT Geometric Audit and Track C Neural Fine-Tuning}
+
+\begin{table}[htbp]\centering\small
+\caption{Independent non-SIFT Sobel-gradient DFT sub-pixel phase-correlation audit across all 15 modality pairs (432 valid $256\times256$ tiles, $10\times$ upsampling, $r_{\mathrm{grad}}\ge 0.25$).}\label{tab:s-geom-15pair}
 \input{generated/geom_15pair_en.tex}
 \end{table}
 
-\subsection*{Response to a known perturbation}
-We translated each eligible SWIR intensity tile by $(+4,-3)$ pixels using integer sampling and reflected boundaries. We recomputed its Sobel gradient with the original RGB reference. If $d$ and $d'$ are the corrections applied to the SWIR tile before and after this change, respectively, the error in the recovered increment is
-\[
- e=\left\|(d'-d)-(-4,+3)\right\|_2 .
-\]
-For 1,036 pairs passing both times, the median error was 0.00 and P95 was 0.14 pixels on a 0.1-pixel sampling grid. The same underlying offset can be present in both measurements and cancel in their difference.
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{figures/en/trackc_drunet_en.pdf}
+\caption{Per-site Track C comparison on identical 500,000 held-out pixels (fixed B1/B3/B4): DRUNet zero-shot, target-site quadratic calibration, DRUNet scratch (10 patches), and DRUNet fine-tuned (10 patches).\label{fig:s-trackc-drunet}}
+\end{figure}
 
-\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
-\caption{RGB--SWIR checks by site.}\label{tab:shift}
-\vspace{1pt}{\footnotesize\noindent Each tile contributes five checks. Kept, Median and P95 describe the unperturbed checks and their retained distances in output pixels. Both counts checks passing before and after the shift. The last column counts those with $e\leq1$ pixel among them.\par}
-\input{generated/dd_siteshift_en.tex}
-\end{table}
-
-\clearpage
-\section*{Supplementary Note 3. Reproducing a paired sample}
-Extract the archives into the same directory. Run these commands from the directory containing \nolinkurl{data/} and \nolinkurl{benchmarks/} in a Python 3.12 environment. The last command projects the point in Fig.~2 of the main text to $(3900.8,814.6)$.
-{\small
-\begin{verbatim}
-python -m pip install -r benchmarks/scripts/portable_requirements.txt
-python benchmarks/scripts/portable_validate.py --root . --out ../mswir_validation
-python benchmarks/scripts/map_frame.py C5 05 B1 320 256
-\end{verbatim}
-}
-The validator saves a paired window and its Boolean mask. The following Python code checks the array shapes and reports the mean of each SWIR band over the same pixels.
-{\small
-\begin{verbatim}
-import numpy as np
-with np.load("../mswir_validation/portable_c1_window.npz", allow_pickle=False) as w:
-    rgb, swir, joint = w["rgb"], w["swir"], w["joint"]
-    assert str(w["window_id"]) == "C1_w000000"
-    assert rgb.shape == (256, 256, 3) and swir.shape == (256, 256, 5)
-    assert joint.dtype == bool and joint.sum() == 43922
-    print(swir[joint].mean(axis=0))
-\end{verbatim}
-}
-To compare a rendered mosaic with its distributed TIFF, also extract the source frames and run
-{\small
-\begin{verbatim}
-python -m pip install -r benchmarks/mosaicking/requirements.txt
-python benchmarks/mosaicking/replay_mosaic.py C3 B1
-\end{verbatim}
-}
-The reference run yielded zero differing values for C3 B1. The file \nolinkurl{metadata/validation/mosaic_replay.csv} lists all 60 comparisons. Numerical libraries can change rounding. At C10, use the distributed TIFFs and masks for evaluation because the source frames underwent separate redaction.
+\renewcommand{\bibfont}{\small}
+\setlength{\bibsep}{2pt}
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
 \end{document}
