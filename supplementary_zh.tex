@@ -1,174 +1,95 @@
 % !TEX program = xelatex
-\documentclass[UTF8,a4paper,10pt]{ctexart}
-\usepackage[margin=2.05cm]{geometry}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{longtable}
-\usepackage{tabularx}
-\usepackage{array}
-\usepackage{amsmath}
-\usepackage{xcolor}
-\usepackage{hyperref}
-\usepackage{caption}
-\usepackage{float}
-\usepackage[section]{placeins}
-\usepackage[numbers,sort&compress]{natbib}
-\graphicspath{{figures/}}
-\input{generated/dataset_macros.tex}
-\input{generated/geom_macros.tex}
-\input{generated/geom_15pair_macros.tex}
-\input{generated/trackc_drunet_macros.tex}
-\input{generated/results_20261109_macros_zh.tex}
-\input{generated/bench_macros_20261124_zh.tex}
-\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
-\setlength{\parindent}{2em}
-\setlength{\parskip}{0.25em}
-\setlength{\emergencystretch}{2em}
-\captionsetup{font=small,labelfont=bf}
-\renewcommand{\arraystretch}{1.15}
-\renewcommand{\thetable}{S\arabic{table}}
-\renewcommand{\thefigure}{S\arabic{figure}}
-\newcommand{\dE}{\ensuremath{\Delta E_{00}}}
+\documentclass[UTF8,a4paper,10pt,fontset=fandol]{ctexart}
+\def\chineseversion{1}
+\def\suppversion{1}
+\input{generated/descriptor_style.tex}
+\title{\textbf{十个室外地点的可见光与五波段短波红外配对拼接影像}}
+\author{{\large 杜虎$^{1,2,*}$，刘晓$^{2,3,*}$，杜丽丽$^{2,3}$，崔虎$^{2}$}\par
+{\small $^{1}$中国科学技术大学，合肥 230026，中国\\
+$^{2}$中国科学院合肥物质科学研究院，合肥 230031，中国\\
+$^{3}$中国科学院安徽光学精密机械研究所光学定标与表征重点实验室，合肥 230031，中国\\
+$^{*}$通讯作者　杜虎 \href{mailto:du-x@mail.ustc.edu.cn}{du-x@mail.ustc.edu.cn}，刘晓 \href{mailto:liux@aiofm.ac.cn}{liux@aiofm.ac.cn}\hfill
+\href{https://orcid.org/0009-0006-1742-2455}{杜虎 ORCID 0009-0006-1742-2455}}}
+\setCJKmonofont{FandolFang-Regular.otf}[Scale=0.977]
+\linespread{1.01}
+\renewcommand{\arraystretch}{1.10}
+\setlength{\parskip}{3pt}
+\begin{document}
+\maketitle
 
-\title{\textbf{补充材料（Supplementary Information）}\\[0.35em]\large M-SWIR-RGB：面向跨光谱图像生成的场景级RGB与五波段短波红外配对数据集}
-\author{杜虎$^{1,2,*}$，刘晓$^{2,3,\dagger}$，杜丽丽$^{2,3}$，崔虎$^{2}$\\[0.3em]
-\small $^{1}$中国科学技术大学，合肥 230026，中国\\
-\small $^{2}$中国科学院合肥物质科学研究院，合肥 230031，中国\\
-\small $^{3}$中国科学院安徽光学精密机械研究所光学定标与表征重点实验室，合肥 230031，中国}
-\date{}
+\section*{补充说明 1　从重叠视野到统一坐标系}
+\subsection*{早期归档图块与本次拼接图的对应关系}
+从早期归档的七组 RGB 测试图块中各取十块，分别在 C1 至 C7 相应地点的 RGB 拼接图上寻找对应区域。对每个 $256\times256$ 像素的图块，分别将拼接图缩至原尺寸的四分之一和二分之一，在两种尺度下提取 SIFT 匹配点。最近邻与次近邻的距离比阈值为 0.70。剔除图块上位置重复的匹配点后，在各尺度下用 70\% 的点通过随机抽样一致性算法（RANSAC）拟合单应矩阵，留出其余 30\% 的点检验映射关系。
 
-\begin{document}\maketitle
+匹配须满足以下条件。内点不少于 12 个，覆盖面积至少占图块的 12\%，线性尺度在 0.4 至 20 之间。在原始图块坐标系上，重投影距离小于 3 像素的留出点至少有 4 个，且不得少于全部留出点的一半，这些点的重投影距离中位数须小于 1.5 像素。对通过检验的图块，用全部匹配点重新拟合变换矩阵。C4 有 3 块无法判定，另 67 块均能在对应拼接图中找到相同场景。本次检查只覆盖抽取的样本，未逐一检验所有图块与所有地点的组合。
 
-本补充材料提供M-SWIR-RGB数据描述符\cite{du2026mswirrgb_data}配套的逐地点质量诊断与波段两两相关矩阵、轨道A更新预算与消融明细、轨道B地点隔离五折划分与45种固定输入全表、评价支持度统计以及验证轨迹曲线，与英文版补充材料严格一一对应。
+\subsection*{可见光与各红外波段的坐标映射}
+先估计 B1 到缩小后 RGB 图像的映射，生成拼接图时再取逆。局部映射至少须有 45 个内点。若有留出误差记录，且其第 95 百分位数（P95）超过匹配网格上的 2.5 像素，则弃用该局部映射。利用候选映射稳健估计该地点共用的映射。若局部映射与共用映射在角点处的偏差超过 18 像素，也改用共用映射。对 B2 至 B5 分别相对于 B1 的映射，要求内点数至少为 30，拟合残差 P95 不超过 2 个原生像素，相对于恒等变换的角点偏差不超过 64 个原生像素。共 560 组波段间映射均通过检验。
 
-\section*{补充节 1：逐地点质量裁剪、窗口对齐与波段两两相关性}
+C5 采用平滑 L1 损失联合优化。RGB 与 B1 匹配点的残差权重为 1，相邻 RGB 视野间匹配点的残差权重为 0.5。融合后按从零起算的半开区间保留第 $[2,8123)$ 列和第 $[2,1628)$ 行。发布的矩阵已包含两次裁切产生的平移，再次扣除裁切偏移会使该地点所有投影坐标产生系统偏差。
 
-\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
-\caption{逐地点的像素裁剪比例与模态间灰度对齐统计（4:1窗口）。}\label{tab:s-quality-scene-zh}
-\vspace{1pt}{\footnotesize\noindent B1取255比例按成图几何有效区域内每隔7像素抽样统计；其余各列按4:1窗口计，RGB取255与取0两列依次为R/G/B三通道，零位移相关取窗口中位数。$^{*}$末列分母为该地点峰值相关$r_{\mathrm{p}}\geq0.2$的可判定窗口。\par}
-\input{generated/bench_quality_scene_20261124_zh.tex}
-\end{table}
-
-\begin{table}[htbp]\centering\small
-\caption{五个SWIR波段两两Pearson相关系数在十个地点上的分布。}\label{tab:s-quality-corr-zh}
-\vspace{1pt}{\footnotesize\noindent 在每个地点成图几何有效区域内每隔7个有效像素抽样计算Pearson系数，汇总十地点的最小值、中位数与最大值。\par}
-\input{generated/bench_quality_corr_20261124_zh.tex}
+\begin{table}[H]\centering\small
+\caption{\textbf{各地点的拼接与配准记录。}锚点为 B1 的参考视野编号，边数为通过筛选的 B1 视野对数量。平差 P95 以 B1 参考图像的原生像素为单位，横线表示采用仿射变换。预览和成图两列分别为 RGB 与 B1 的同一留出残差 P95 在长边 1,200 像素的预览图和最终拼接图上的数值。SWIR 最大值取各视野 B2 至 B5 分别相对于 B1 的 P95 中的最大值，单位为成图像素。有效率按最终画布总面积计算。}\label{tab:processing}
+\input{generated/dd_pipe_zh.tex}
 \end{table}
 
 \clearpage
-\section*{补充节 2：轨道A预算、逐场景种子结果、三架构兼容与消融明细}
+\subsection*{图像融合与强度筛选}
+对映射到公共画布上的每幅影像及其覆盖掩膜分别做高斯平滑，在平滑掩膜为正的位置将两者相除，得到低频分量。RGB 和 SWIR 的高斯核标准差分别为 21.33 和 12 个成图像素。原图减去低频分量得到细节层。各层分别对初始接缝划定的二值区域做高斯平滑，与各视野的覆盖掩膜相乘后，在同一位置对各视野的权重归一化。两类图像的细节层均采用 24 像素的标准差，低频层在 RGB 和 SWIR 上分别采用 42.67 和 24 像素。将两层各自的加权结果相加，四舍五入并限制到 8 位整数范围内。
 
-\begin{table}[htbp]\centering\small
-\caption{轨道A窗口级基准的数据规模与参数更新预算。}\label{tab:s-bench-protocol-zh}
-\vspace{1pt}{\footnotesize\noindent 除“窗口尺度”一行外均使用4:1窗口；对照归档使用现成图块。更新次数为每轮实际批次数与epoch数之积。\par}
-\begin{tabular}{@{}llrrl@{}}\toprule
-实验 & 训练集 & 训练窗口 & 测试窗口 & 更新次数\\\midrule
-同配置对照 & M-SWIR-RGB & 2{,}842 & 710 & 71{,}000 / 142{,}000\\
-同配置对照 & 七场景对照归档\cite{chen2026thesis} & 2{,}972 & 743 & 74{,}300 / 148{,}600\\
-输入波段消融 & M-SWIR-RGB，15种输入 & 2{,}842 & 710 & 71{,}000\\
-训练数据量 & M-SWIR-RGB 25\%/50\%/75\% & 710/1{,}422/2{,}132 & 710 & 70{,}800/71{,}000/69{,}290\\
-窗口尺度 & M-SWIR-RGB 1:1窗口 & 3{,}109 & 777 & 77{,}700 / 155{,}400\\
-场景划分A/B & C1--C5 / C6--C10 & 1{,}558/1{,}284 & 1{,}618/1{,}934 & 70{,}020 / 70{,}620\\\bottomrule
-\end{tabular}\end{table}
-
-\begin{table}[htbp]\centering\small
-\caption{M-SWIR-RGB逐场景的同配置窗口级结果（100 epoch）。}\label{tab:s-bench-scene-seeds-zh}
-\vspace{1pt}{\footnotesize\noindent 测试窗口算术平均；PSNR列给出三次独立训练的均值$\pm$样本标准差。\par}
-\input{generated/bench_scene_seeds_20261124_zh.tex}
-\end{table}
-
-\begin{table}[htbp]\centering\small
-\caption{同4:1数据与划分下的三类生成架构对比（200 epoch，256整块输入）。}\label{tab:s-three-model-zh}
-\vspace{1pt}{\footnotesize\noindent 固定训练种子11，批大小为唯一变量。\par}
-\input{generated/three_model_20261112_zh.tex}
-\end{table}
-
-\begin{table}[htbp]\centering\small
-\caption{轨道A输入波段消融（100 epoch，4:1随机窗口划分）。}\label{tab:s-bench-band-zh}
-\vspace{1pt}{\footnotesize\noindent 单波段复制为三通道，三波段按波段号升序堆叠。$\Delta$PSNR为相对B123三次平均的逐窗口差值均值，括号内为按场景整群bootstrap的95\%置信区间。\par}
-\input{generated/bench_band_20261124_zh.tex}
-\end{table}
-
-\begin{table}[htbp]\centering\small
-\caption{匹配更新预算下的训练数据量对照（4:1窗口，固定710个测试窗口）。}\label{tab:s-bench-budget-zh}
-\vspace{1pt}{\footnotesize\noindent 各子集按场景分层抽取，更新次数对齐69{,}290--71{,}000；100\%一行为3次训练均值$\pm$标准差。\par}
-\input{generated/bench_budget_20261124_zh.tex}
-\end{table}
-
-\begin{figure}[htbp]\centering
-\includegraphics[width=.66\textwidth]{figures/zh/results_20261124/budget_curve_zh.pdf}
-\caption{匹配更新预算下的训练数据量对比（4:1窗口，虚线标记全量100 epoch预算71{,}000次更新）。\label{fig:s-budget-curve-zh}}
-\end{figure}
-
-\begin{table}[htbp]\centering\small
-\caption{逐场景在4:1随机窗口划分与两折留出场景下的PSNR对照（dB）。}\label{tab:s-bench-per-scene-zh}
-\vspace{1pt}{\footnotesize\noindent 随机窗口为3次训练均值；留出场景为该场景不参与训练时的测试表现；差值为留出减随机。\par}
-\input{generated/bench_per_scene_20261124_zh.tex}
-\end{table}
-
-\begin{figure}[tbp]\centering
-\includegraphics[width=.96\textwidth,height=.74\textheight,keepaspectratio]{figures/zh/results_20261124/qualitative_zh.pdf}
-\caption{轨道A（4:1同地点随机窗口划分）下十个场景的SWIR输入、TFD-GAN输出与RGB真值示例（200 epoch，PSNR \QualPsnrMin--\QualPsnrMax\,dB）。\label{fig:s-qualitative-zh}}
-\end{figure}
-
-\clearpage
-\section*{补充节 3：轨道B五折划分、45种固定输入全表、评价支持度与验证轨迹}
-
-\begin{table}[htbp]\centering\small
-\caption{地点隔离的五折交叉验证地点划分方案。}\label{tab:s-protocol-zh}
-\begin{tabular}{@{}clll@{}}\toprule
-折 & 训练地点（6个） & 验证地点（2个） & 测试地点（2个）\\\midrule
-1 & C3,C4,C5,C6,C7,C10 & C2,C9 & C1,C8\\
-2 & C1,C3,C4,C6,C7,C8 & C5,C10 & C2,C9\\
-3 & C1,C2,C4,C7,C8,C9 & C3,C6 & C5,C10\\
-4 & C1,C2,C5,C8,C9,C10 & C4,C7 & C3,C6\\
-5 & C2,C3,C5,C6,C9,C10 & C1,C8 & C4,C7\\\bottomrule
-\end{tabular}\end{table}
-
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth,height=.44\textheight,keepaspectratio]{figures/zh/results_20261109/protocol_sensitivity.pdf}
-\caption{完全相同$256\times256$步长128窗口上的协议敏感性对照（pix2pix，45次随机划分与地点隔离配对重评分；平均偏高+\ProtocolGain\,dB）。\label{fig:s-protocol-sensitivity-zh}}
-\end{figure}
-
-\begin{table}[htbp]\centering\small
-\caption{各折验证集选择的单波段与三波段输入。}\label{tab:s-choices-zh}
-\input{generated/band_choices_20261109_zh.tex}
-\end{table}
-
-\begingroup\small
-\input{generated/all_inputs_20261109_zh.tex}
-\endgroup
-
-\begin{table}[htbp]\centering\footnotesize
-\caption{地点隔离主基准的逐地点评价支持（LPIPS去重覆盖比例以共同有效像素为分母）。}\label{tab:s-support-zh}
-\input{generated/support_statistics_zh.tex}
-\end{table}
-
-\begin{table}[htbp]\centering\footnotesize
-\caption{各地点各模态触及$\mathrm{DN}=0$与$\mathrm{DN}\geq250$数字量阈值的像素比例。}\label{tab:s-dynamic-zh}
+\begin{table}[H]\centering\small
+\caption{\textbf{各地点、各模态的强度筛除比例。}斜线前后分别为数值等于 0 和不低于 250 DN 的像素比例（\%），分母为隐私遮挡区以外的像素总数。RGB 任一通道满足条件即计入相应一项。同一位置可能因不同通道分别落入两项，也可能在多个波段同时被剔除。由此，表中比例不能直接相加求联合剔除率。}\label{tab:dn}
 \input{generated/support_dynamic_range_zh.tex}
 \end{table}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth,height=.4\textheight,keepaspectratio]{figures/zh/results_20261109/validation_curves.pdf}
-\caption{T124固定输入的五折验证轨迹（三模型五折共510个保存验证检查点）。\label{fig:s-training-monitor-zh}}
-\end{figure}
+\section*{补充说明 2　如何解读局部位移}
+共 432 个图块位置满足检查条件。每一模态对均以这 432 个位置为可判定率的分母。位移估计不超过 16 像素且梯度相关系数不低于 0.25 时，才将其纳入位移统计。在 RGB 与 SWIR 之间的 1,076 次可判定检查中，390 次的位移不超过 2 像素。若以全部 2,160 次候选检查为分母，同时满足判定条件和该容差的比例为 18.1\%。对于未通过判定条件的图块，不能由此推断真实位移。
 
-\clearpage
-\section*{补充节 4：全15对模态非SIFT几何审计明细与轨道C神经网络少样本微调}
-
-\begin{table}[htbp]\centering\small
-\caption{独立非SIFT梯度相位相关审计在全部15对模态上的汇总统计（432个有效$256\times256$图块，10倍亚像素上采样，$r_{\mathrm{grad}}\ge0.25$）。}\label{tab:s-geom-15pair-zh}
+\begin{table}[H]\centering\footnotesize
+\caption{\textbf{15 个模态对的局部平移量。}位移为成图坐标系中平移向量的欧氏长度。RMSE 为位移平方均值的平方根，末列为可判定检查中位移不超过 2 像素的比例。汇总时，每次可判定检查占相同权重。}\label{tab:pairs}
 \input{generated/geom_15pair_zh.tex}
 \end{table}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=\textwidth]{figures/zh/trackc_drunet_zh.pdf}
-\caption{轨道C十个地点的目标10图块少样本适应逐地点对比（固定B1/B3/B4输入、同一50万保留像素）：DRUNet零样本、目标二次映射、DRUNet目标10块从头训练与DRUNet 10块少样本微调。\label{fig:s-trackc-drunet-zh}}
-\end{figure}
+\clearpage
+\subsection*{已知平移量的检验}
+将满足条件的 SWIR 强度图块向右平移 4 像素、向上平移 3 像素。采用整数像素采样和反射边界，重新计算 Sobel 梯度，RGB 参考图块保持不变。设平移前后估计的 SWIR 校正向量分别为 $d$ 和 $d'$，则位移增量的估计误差为
+\[
+ e=\left\|(d'-d)-(-4,+3)\right\|_2 .
+\]
+在两次均可判定的 1,036 组检查中，以 0.1 像素为采样步长，误差中位数为 0.00 像素，P95 为 0.14 像素。若两次估计带有相同的初始偏差，求差时偏差会抵消。因此，这项检查只能检验估计方法对新增平移的响应。
 
-\renewcommand{\bibfont}{\small}
-\setlength{\bibsep}{2pt}
-\bibliographystyle{unsrtnat}
-\bibliography{refs}
+\begin{table}[H]\centering\small
+\caption{\textbf{各地点的 RGB 与 SWIR 配准检查。}每个图块对应五组检查。可判定次数、中位数和 P95 均由施加平移前的检查得到，位移以成图像素为单位。倒数第二列表示平移前后均可判定的次数，末列为其中满足 $e\leq1$ 像素的次数。}\label{tab:shift}
+\input{generated/dd_siteshift_zh.tex}
+\end{table}
+
+\section*{补充说明 3　复现一组配对样本}
+将压缩包解压到同一目录。在 Python 3.12 环境中，进入包含 \fn{data/} 和 \fn{benchmarks/} 的目录执行以下命令。最后一条命令将正文图 2 中的标记点映射至 $(3900.8,814.6)$。
+{\small
+\begin{verbatim}
+python -m pip install -r benchmarks/scripts/portable_requirements.txt
+python benchmarks/scripts/portable_validate.py --root . --out ../mswir_validation
+python benchmarks/scripts/map_frame.py C5 05 B1 320 256
+\end{verbatim}
+}
+验证程序会保存一组配对窗口及其布尔掩膜。以下 Python 代码核对数组形状，并在完全相同的像素位置上分别计算五个 SWIR 波段的平均 DN。
+{\small
+\begin{verbatim}
+import numpy as np
+with np.load("../mswir_validation/portable_c1_window.npz", allow_pickle=False) as w:
+    rgb, swir, joint = w["rgb"], w["swir"], w["joint"]
+    assert str(w["window_id"]) == "C1_w000000"
+    assert rgb.shape == (256, 256, 3) and swir.shape == (256, 256, 5)
+    assert joint.dtype == bool and joint.sum() == 43922
+    print(swir[joint].mean(axis=0))
+\end{verbatim}
+}
+若要从源帧重新生成拼接图并与发布的 TIFF 逐值比较，还需解压源帧包，随后运行以下命令。
+{\small
+\begin{verbatim}
+python -m pip install -r benchmarks/mosaicking/requirements.txt
+python benchmarks/mosaicking/replay_mosaic.py C3 B1
+\end{verbatim}
+}
+参考运行中，C3 的 B1 拼接图与发布图完全一致。全部 60 幅拼接图的对照结果见 \fn{metadata/validation/mosaic_replay.csv}。数值库差异可能影响取整。C10 的源帧和拼接图分别做过隐私遮挡，评价时以发布的 TIFF 及其掩膜为准。
 \end{document}

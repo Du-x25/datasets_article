@@ -2,3 +2,5 @@
 # This also makes the portable audit independent of core.autocrlf on Windows.
 # Source snapshots retain original line endings and whitespace for provenance.
 figures/source_data/results_20261109/** -text -whitespace
+figures/source_data/descriptor/*.csv -text -whitespace
+figures/descriptor/display_crops.csv -text -whitespace

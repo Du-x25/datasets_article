@@ -36,12 +36,15 @@ UPSAMPLE = 10
 def load_site_modalities(source_root: Path, site: str) -> tuple[dict[str, np.ndarray], np.ndarray]:
     num = site[1:]
     mods: dict[str, np.ndarray] = {}
-    rgb_path = source_root / site / f"scene{num}.tif"
+    # Accept both the original flat source tree and an extracted public release.
+    release = source_root / "data" / "mosaics"
+    mosaic_root = release if release.is_dir() else source_root
+    rgb_path = mosaic_root / site / f"scene{num}.tif"
     with Image.open(rgb_path) as im:
         rgb = np.asarray(im, dtype=np.float32)
     mods["RGB"] = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
     for b in range(1, 6):
-        bp = source_root / site / f"scene{num}_band{b}.tif"
+        bp = mosaic_root / site / f"scene{num}_band{b}.tif"
         with Image.open(bp) as im:
             mods[f"B{b}"] = np.asarray(im, dtype=np.float32)
     mask_path = source_root / "usability_masks" / site / "joint.png"
@@ -235,7 +238,7 @@ def write_tables_and_macros(summary: dict) -> None:
         if lang == "zh":
             head = (
                 "\\begin{tabular}{@{}llrrrrr@{}}\n\\toprule\n"
-                "模态对 & 类别 & 可判定率/\\% & 中位误差/px & RMSE/px & P95/px & $\\le$2\\,px占比/\\%\\\\\n\\midrule\n"
+                "模态对 & 类别 & 可判定率/\\% & 位移中位数/px & RMSE/px & P95/px & $\\le$2\\,px占比/\\%\\\\\n\\midrule\n"
             )
             gmap = {"RGB-SWIR": "跨模态", "SWIR-SWIR": "SWIR波段间"}
             sum_rgb, sum_swir = "RGB--SWIR汇总（5对）", "SWIR--SWIR汇总（10对）"
@@ -332,7 +335,8 @@ def plot_figures(summary: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", type=Path, default=Path(r"D:\Data_dir\SWIR-RGB\datasets_article_auto_v3"))
+    parser.add_argument("--source-root", type=Path, default=Path(r"D:\Data_dir\SWIR-RGB\datasets_article_auto_v3"),
+                        help="Extracted release root or original tree containing C1 to C10 and usability_masks")
     parser.add_argument("--from-json", action="store_true", help="Regenerate tables/figures from saved geom_15pair_audit.json without reading TIFFs.")
     args = parser.parse_args()
 
