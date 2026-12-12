@@ -1,21 +1,45 @@
 % !TEX program = xelatex
-\documentclass[UTF8,a4paper,10pt,fontset=fandol]{ctexart}
-\def\chineseversion{1}
-\def\suppversion{1}
-\input{generated/descriptor_style.tex}
-\title{\textbf{十个室外地点的可见光与五波段短波红外配对拼接影像}}
-\author{{\large 杜虎$^{1,2,*}$，刘晓$^{2,3,*}$，杜丽丽$^{2,3}$，崔虎$^{2}$}\par
-{\small $^{1}$中国科学技术大学，合肥 230026，中国\\
-$^{2}$中国科学院合肥物质科学研究院，合肥 230031，中国\\
-$^{3}$中国科学院安徽光学精密机械研究所光学定标与表征重点实验室，合肥 230031，中国\\
-$^{*}$通讯作者　杜虎 \href{mailto:du-x@mail.ustc.edu.cn}{du-x@mail.ustc.edu.cn}，刘晓 \href{mailto:liux@aiofm.ac.cn}{liux@aiofm.ac.cn}\hfill
-\href{https://orcid.org/0009-0006-1742-2455}{杜虎 ORCID 0009-0006-1742-2455}}}
-\setCJKmonofont{FandolFang-Regular.otf}[Scale=0.977]
-\linespread{1.01}
-\renewcommand{\arraystretch}{1.10}
-\setlength{\parskip}{3pt}
-\begin{document}
-\maketitle
+\documentclass[UTF8,a4paper,10pt]{ctexart}
+\usepackage[margin=2.05cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage[numbers,sort&compress]{natbib}
+\graphicspath{{figures/}}
+\input{generated/dataset_macros.tex}
+\input{generated/geom_macros.tex}
+\input{generated/geom_15pair_macros.tex}
+\input{generated/trackc_drunet_macros.tex}
+\input{generated/results_20261109_macros_zh.tex}
+\input{generated/bench_macros_20261124_zh.tex}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.25em}
+\setlength{\emergencystretch}{2em}
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\arraystretch}{1.15}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\newcommand{\dE}{\ensuremath{\Delta E_{00}}}
+
+\title{\textbf{补充材料（Supplementary Information）}\\[0.35em]\large M-SWIR-RGB：面向跨光谱图像生成的场景级RGB与五波段短波红外配对数据集}
+\author{杜虎$^{1,2,*}$，刘晓$^{2,3,\dagger}$，杜丽丽$^{2,3}$，崔虎$^{2}$\\[0.3em]
+\small $^{1}$中国科学技术大学，合肥 230026，中国\\
+\small $^{2}$中国科学院合肥物质科学研究院，合肥 230031，中国\\
+\small $^{3}$中国科学院安徽光学精密机械研究所光学定标与表征重点实验室，合肥 230031，中国}
+\date{}
+
+\begin{document}\maketitle
+
+本补充材料给出 M-SWIR-RGB 早期归档图块的匹配判据、拼接与灰度筛选参数、15 个模态对的局部位移统计，以及从发布数据中读取和复核配对样本的方法。
 
 \section*{补充说明 1　从重叠视野到统一坐标系}
 \subsection*{早期归档图块与本次拼接图的对应关系}
@@ -28,29 +52,32 @@ $^{*}$通讯作者　杜虎 \href{mailto:du-x@mail.ustc.edu.cn}{du-x@mail.ustc.e
 
 C5 采用平滑 L1 损失联合优化。RGB 与 B1 匹配点的残差权重为 1，相邻 RGB 视野间匹配点的残差权重为 0.5。融合后按从零起算的半开区间保留第 $[2,8123)$ 列和第 $[2,1628)$ 行。发布的矩阵已包含两次裁切产生的平移，再次扣除裁切偏移会使该地点所有投影坐标产生系统偏差。
 
-\begin{table}[H]\centering\small
-\caption{\textbf{各地点的拼接与配准记录。}锚点为 B1 的参考视野编号，边数为通过筛选的 B1 视野对数量。平差 P95 以 B1 参考图像的原生像素为单位，横线表示采用仿射变换。预览和成图两列分别为 RGB 与 B1 的同一留出残差 P95 在长边 1,200 像素的预览图和最终拼接图上的数值。SWIR 最大值取各视野 B2 至 B5 分别相对于 B1 的 P95 中的最大值，单位为成图像素。有效率按最终画布总面积计算。}\label{tab:processing}
+\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{各地点的拼接与配准记录。}\label{tab:processing}
+\vspace{1pt}{\footnotesize\noindent 锚点为 B1 的参考视野编号，边数为通过筛选的 B1 视野对数量。平差 P95 以 B1 参考图像的原生像素为单位，横线表示采用仿射变换。预览和成图两列分别为 RGB 与 B1 的同一留出残差 P95 在长边 1,200 像素的预览图和最终拼接图上的数值。SWIR 最大值取各视野 B2 至 B5 分别相对于 B1 的 P95 中的最大值，单位为成图像素。有效率按最终画布总面积计算。\par}
 \input{generated/dd_pipe_zh.tex}
 \end{table}
 
-\clearpage
+\FloatBarrier
 \subsection*{图像融合与强度筛选}
 对映射到公共画布上的每幅影像及其覆盖掩膜分别做高斯平滑，在平滑掩膜为正的位置将两者相除，得到低频分量。RGB 和 SWIR 的高斯核标准差分别为 21.33 和 12 个成图像素。原图减去低频分量得到细节层。各层分别对初始接缝划定的二值区域做高斯平滑，与各视野的覆盖掩膜相乘后，在同一位置对各视野的权重归一化。两类图像的细节层均采用 24 像素的标准差，低频层在 RGB 和 SWIR 上分别采用 42.67 和 24 像素。将两层各自的加权结果相加，四舍五入并限制到 8 位整数范围内。
 
-\begin{table}[H]\centering\small
-\caption{\textbf{各地点、各模态的强度筛除比例。}斜线前后分别为数值等于 0 和不低于 250 DN 的像素比例（\%），分母为隐私遮挡区以外的像素总数。RGB 任一通道满足条件即计入相应一项。同一位置可能因不同通道分别落入两项，也可能在多个波段同时被剔除。由此，表中比例不能直接相加求联合剔除率。}\label{tab:dn}
+\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{各地点、各模态的强度筛除比例。}\label{tab:dn}
+\vspace{1pt}{\footnotesize\noindent 斜线前后分别为数值等于 0 和不低于 250 DN 的像素比例（\%），分母为隐私遮挡区以外的像素总数。RGB 任一通道满足条件即计入相应一项。同一位置可能因不同通道分别落入两项，也可能在多个波段同时被剔除。由此，表中比例不能直接相加求联合剔除率。\par}
 \input{generated/support_dynamic_range_zh.tex}
 \end{table}
 
+\clearpage
 \section*{补充说明 2　如何解读局部位移}
 共 432 个图块位置满足检查条件。每一模态对均以这 432 个位置为可判定率的分母。位移估计不超过 16 像素且梯度相关系数不低于 0.25 时，才将其纳入位移统计。在 RGB 与 SWIR 之间的 1,076 次可判定检查中，390 次的位移不超过 2 像素。若以全部 2,160 次候选检查为分母，同时满足判定条件和该容差的比例为 18.1\%。对于未通过判定条件的图块，不能由此推断真实位移。
 
-\begin{table}[H]\centering\footnotesize
-\caption{\textbf{15 个模态对的局部平移量。}位移为成图坐标系中平移向量的欧氏长度。RMSE 为位移平方均值的平方根，末列为可判定检查中位移不超过 2 像素的比例。汇总时，每次可判定检查占相同权重。}\label{tab:pairs}
+\begin{table}[!htb]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{15 个模态对的局部平移量。}\label{tab:pairs}
+\vspace{1pt}{\footnotesize\noindent 位移为成图坐标系中平移向量的欧氏长度。RMSE 为位移平方均值的平方根，末列为可判定检查中位移不超过 2 像素的比例。汇总时，每次可判定检查占相同权重。\par}
 \input{generated/geom_15pair_zh.tex}
 \end{table}
 
-\clearpage
 \subsection*{已知平移量的检验}
 将满足条件的 SWIR 强度图块向右平移 4 像素、向上平移 3 像素。采用整数像素采样和反射边界，重新计算 Sobel 梯度，RGB 参考图块保持不变。设平移前后估计的 SWIR 校正向量分别为 $d$ 和 $d'$，则位移增量的估计误差为
 \[
@@ -58,13 +85,14 @@ C5 采用平滑 L1 损失联合优化。RGB 与 B1 匹配点的残差权重为 1
 \]
 在两次均可判定的 1,036 组检查中，以 0.1 像素为采样步长，误差中位数为 0.00 像素，P95 为 0.14 像素。若两次估计带有相同的初始偏差，求差时偏差会抵消。因此，这项检查只能检验估计方法对新增平移的响应。
 
-\begin{table}[H]\centering\small
-\caption{\textbf{各地点的 RGB 与 SWIR 配准检查。}每个图块对应五组检查。可判定次数、中位数和 P95 均由施加平移前的检查得到，位移以成图像素为单位。倒数第二列表示平移前后均可判定的次数，末列为其中满足 $e\leq1$ 像素的次数。}\label{tab:shift}
+\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{各地点的 RGB 与 SWIR 配准检查。}\label{tab:shift}
+\vspace{1pt}{\footnotesize\noindent 每个图块对应五组检查。可判定次数、中位数和 P95 均由施加平移前的检查得到，位移以成图像素为单位。倒数第二列表示平移前后均可判定的次数，末列为其中满足 $e\leq1$ 像素的次数。\par}
 \input{generated/dd_siteshift_zh.tex}
 \end{table}
 
 \section*{补充说明 3　复现一组配对样本}
-将压缩包解压到同一目录。在 Python 3.12 环境中，进入包含 \fn{data/} 和 \fn{benchmarks/} 的目录执行以下命令。最后一条命令将正文图 2 中的标记点映射至 $(3900.8,814.6)$。
+将压缩包解压到同一目录。在 Python 3.12 环境中，进入包含 \nolinkurl{data/} 和 \nolinkurl{benchmarks/} 的目录执行以下命令。最后一条命令将正文图 2 中的标记点映射至 $(3900.8,814.6)$。
 {\small
 \begin{verbatim}
 python -m pip install -r benchmarks/scripts/portable_requirements.txt
@@ -91,5 +119,5 @@ python -m pip install -r benchmarks/mosaicking/requirements.txt
 python benchmarks/mosaicking/replay_mosaic.py C3 B1
 \end{verbatim}
 }
-参考运行中，C3 的 B1 拼接图与发布图完全一致。全部 60 幅拼接图的对照结果见 \fn{metadata/validation/mosaic_replay.csv}。数值库差异可能影响取整。C10 的源帧和拼接图分别做过隐私遮挡，评价时以发布的 TIFF 及其掩膜为准。
+参考运行中，C3 的 B1 拼接图与发布图完全一致。全部 60 幅拼接图的对照结果见 \nolinkurl{metadata/validation/mosaic_replay.csv}。数值库差异可能影响取整。C10 的源帧和拼接图分别做过隐私遮挡，评价时以发布的 TIFF 及其掩膜为准。
 \end{document}

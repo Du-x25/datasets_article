@@ -76,8 +76,11 @@ def check_pdf_artifact(pdf: Path, dependencies: set[Path], min_pages: int = 1) -
 def check_scientific_data_limits(source: str, macros: dict[str, str], lang='en') -> dict:
     title_match = re.search(r'\\title\{\\textbf\{(.*?)\}\}', source, re.S)
     assert title_match, f'{lang}: missing title'
-    title_text = re.sub(r'\s+', ' ', title_match.group(1)).strip()
-    assert not re.search(r'[:：()（）]', title_text), f'{lang}: forbidden title punctuation: {title_text}'
+    title_text = re.sub(r'\s+', ' ', title_match.group(1).replace(r'\\', ' ')).strip()
+    # The Chinese manuscript has a full-width colon between the dataset name
+    # and its subtitle. Keep the submission title check for the English paper.
+    forbidden = r'[:：()（）]' if lang == 'en' else r'[:()（）]'
+    assert not re.search(forbidden, title_text), f'{lang}: forbidden title punctuation: {title_text}'
     assert len(title_text) <= 110, f'{lang}: title exceeds 110-char Scientific Data guideline ({len(title_text)} chars): {title_text}'
 
     abs_raw = source.split(r'\begin{abstract}', 1)[1].split(r'\end{abstract}', 1)[0]

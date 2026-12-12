@@ -1,30 +1,62 @@
 % !TEX program = xelatex
-\documentclass[a4paper,11pt]{article}
-\input{generated/descriptor_style.tex}
-\title{\textbf{Paired visible and five-band shortwave infrared image mosaics from ten outdoor sites}}
-\author{{\large Hu Du$^{1,2,*}$, Xiao Liu$^{2,3,*}$, Lili Du$^{2,3}$ and Hu Cui$^{2}$}\par
-{\small $^{1}$University of Science and Technology of China, Hefei 230026, China\\
-$^{2}$Hefei Institutes of Physical Science, Chinese Academy of Sciences, Hefei 230031, China\\
-$^{3}$Key Laboratory of Optical Calibration and Characterization, Anhui Institute of Optics and Fine Mechanics, Chinese Academy of Sciences, Hefei 230031, China\\
-$^{*}$Correspondence to \href{mailto:du-x@mail.ustc.edu.cn}{du-x@mail.ustc.edu.cn} (H.D.) or \href{mailto:liux@aiofm.ac.cn}{liux@aiofm.ac.cn} (X.L.)\hfill
-\href{https://orcid.org/0009-0006-1742-2455}{H.D. ORCID 0009-0006-1742-2455}}}
-\begin{document}
-\maketitle
+\documentclass[a4paper,10pt]{article}
+\usepackage[margin=2.05cm]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage[numbers,sort&compress]{natbib}
+\graphicspath{{figures/}}
+\input{generated/dataset_macros.tex}
+\input{generated/geom_macros.tex}
+\input{generated/geom_15pair_macros.tex}
+\input{generated/trackc_drunet_macros.tex}
+\input{generated/results_20261109_macros_en.tex}
+\input{generated/bench_macros_20261124_en.tex}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\emergencystretch}{2em}
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\dE}{\ensuremath{\Delta E_{00}}}
 
+\title{\textbf{Paired visible and five-band shortwave infrared image mosaics from ten outdoor sites}}
+\author{Hu Du$^{1,2,*}$, Xiao Liu$^{2,3,\dagger}$, Lili Du$^{2,3}$, and Hu Cui$^{2}$\\[0.35em]
+\small $^{1}$University of Science and Technology of China, Hefei 230026, China\\
+\small $^{2}$Hefei Institutes of Physical Science, Chinese Academy of Sciences, Hefei 230031, China\\
+\small $^{3}$Key Laboratory of Optical Calibration and Characterization,\\
+\small Anhui Institute of Optics and Fine Mechanics, Chinese Academy of Sciences, Hefei 230031, China\\[0.25em]
+\small $^{*}$Correspondence: \href{mailto:du-x@mail.ustc.edu.cn}{du-x@mail.ustc.edu.cn} (H.D.); $^{\dagger}$\href{mailto:liux@aiofm.ac.cn}{liux@aiofm.ac.cn} (X.L.)\\
+\small ORCID (H.D.): \href{https://orcid.org/0009-0006-1742-2455}{0009-0006-1742-2455}}
+\date{}
+
+\begin{document}\maketitle
 \begin{abstract}
 Comparing shortwave infrared bands for visible image synthesis requires the same scene content in each band and a way to keep overlapping views together during evaluation. M-SWIR-RGB pairs colour images with five narrowband shortwave infrared images at ten outdoor sites. A common-aperture system recorded 140 overlapping views, with the infrared bands acquired sequentially. We provide 840 selected frames, their transformations into 60 mosaics, and masks identifying 88,861,466 pixels usable across all six modalities. Five predefined folds group 5,893 image windows by site. To assess local alignment, we measured displacements between image gradients. Of 2,160 visible–infrared comparisons, 1,076 met the displacement and correlation criteria. Their median estimated displacement was 2.37 mosaic pixels. The data support cross-spectral registration, band selection and evaluation at held-out sites. Pixel values are uncalibrated eight-bit digital numbers, which limits their use for quantitative reflectance measurements.
 \end{abstract}
 
 \section{Background \& Summary}
-A white road marking, a tree canopy and a painted wall can have similar brightness in one infrared band and different colours in a photograph. A useful comparison of infrared inputs therefore needs to hold two things constant. Each band must depict the same part of the scene, and each method must be evaluated on the same pixels. A separate question is whether a method can recover colour at a location that it has never seen. Cropping a panorama into thousands of windows can obscure that distinction because neighbouring windows often share much of their content \cite{roberts2017,kapoor2023}.
+The intensity recorded in a shortwave infrared (SWIR) image depends on the spectral band, illumination and surface reflectance. Surfaces with similar intensities in one SWIR band may differ in visible colour. Evaluating whether additional bands improve RGB synthesis therefore requires paired observations with consistent viewing geometry and a common set of valid pixels \cite{schott2007,chen2026threeband}. Spatial sampling also affects how a synthesis model is evaluated. Randomly assigning overlapping crops of a mosaic to training and testing can place the same features or pixels in both sets, making it difficult to assess generalisation to unseen locations \cite{roberts2017,kapoor2023}.
 
-The available image collections reflect different acquisition goals. RASMD pairs visible and shortwave infrared (SWIR) imagery for driving scenes \cite{jin2026}. The vehicle and vessel collection of Liu et al. combines visible, SWIR and longwave infrared images \cite{liu2025triband}. Hyper-Drive provides robot-mounted hyperspectral and colour imagery with a registration workflow \cite{hanson2023hyperdrive}. Electrolyzers-HSI pairs hyperspectral data with registered colour images of industrial components \cite{arbash2025electrolyzers}. M-SWIR-RGB addresses a complementary use case. A shared entrance aperture and a sequence of narrowband filters record outdoor scenes that span several overlapping fields of view. Users can work with individual frames or extract matching regions from the six mosaics of a site (Fig.~\ref{fig:sites}).
+Existing collections differ in spectral coverage and spatial sampling. RASMD pairs visible and SWIR imagery for driving scenes \cite{jin2026}. The vehicle and vessel collection of Liu et al. combines visible, SWIR and longwave infrared images \cite{liu2025triband}. Hyper-Drive provides robot-mounted hyperspectral and colour imagery with a registration workflow \cite{hanson2023hyperdrive}. Electrolyzers-HSI pairs hyperspectral data with registered colour images of industrial components \cite{arbash2025electrolyzers}. For comparisons of narrowband inputs across overlapping outdoor views, M-SWIR-RGB retains the RGB and five SWIR frames at each pointing, their mappings to the site mosaics and a mask of the area usable in every modality. These records allow users to compare band combinations over the same pixels and under the same site partitions (Fig.~\ref{fig:sites}).
 
 \subsection{Relationship to earlier acquisitions}
 Chen and colleagues used the same platform to study three-band colourisation \cite{chen2026threeband,chen2026thesis}. The thesis describes 4,000 patch pairs. The comparison archive available to us contains 3,715 pairs, split into 2,972 training and 743 test pairs. We could not reconstruct the reason for the difference. We therefore examined scene correspondence directly. Of ten archived test patches sampled from each of seven groups, 67 of 70 matched the corresponding colour mosaics at C1--C7, with matches at every site. This establishes shared spatial content in the sample. The crops alone cannot establish the identities of the original exposures. Supplementary Note~1 describes the matching criteria.
-\begin{figure}[H]
-\centering\includegraphics[width=\linewidth]{figures/descriptor/en/sites.pdf}
-\caption{\textbf{Corresponding regions at ten outdoor sites.} Each row shows the central $2,400\times1,200$ pixels of the same mosaic grid. The first column shows the red, green and blue (RGB) image. The remaining columns show the five SWIR bands, labelled by nominal centre wavelength. RGB uses the stored range. Each SWIR crop is displayed between its own first and 99th percentiles. These stretches affect display only. Brightness across panels cannot be compared as radiance.}\label{fig:sites}
+\begin{figure}[!htb]
+\centering\includegraphics[width=\textwidth]{figures/descriptor/en/sites.pdf}
+\caption{Corresponding regions at ten outdoor sites.}\label{fig:sites}
+\vspace{1pt}{\footnotesize\noindent Each row shows the central $2{,}400\times1{,}200$ pixels of the same mosaic grid. The first column shows the red, green and blue (RGB) image. The remaining columns show the five SWIR bands, labelled by nominal centre wavelength. RGB uses the stored range. Each SWIR crop is displayed between its own first and 99th percentiles. These stretches affect display only. Brightness across panels cannot be compared as radiance.\par}
 \end{figure}
 The present release adds C8--C10, comprising 49 views, and processes all ten sites using a common coordinate convention. Each site has its own reference frame. A table of transformations links the selected frames to that reference, and the release records the pixels that remain usable in every modality. The site identifiers persist through frame selection, mosaicking and window sampling. This makes it possible to trace a crop back to the contributing views and to exclude all views of a test location from training.
 
@@ -32,13 +64,13 @@ The present release adds C8--C10, comprising 49 views, and processes all ten sit
 \subsection{Sites and image acquisition}
 We acquired a single sequence at each of ten locations in one region (Table~\ref{tab:sites}). The sample covers built structures, roads, vegetation, a harvested field and a car park. Views within a site overlap. A view denotes one camera pointing, whereas a frame denotes one exposure from a given sensor. The ten sites are the units for evaluating transfer to new locations.
 
-\begin{table}[H]\centering\small
-\caption{\textbf{Acquisition and usable image area by site.} Dimensions refer to each of the six final mosaics, in pixels. Valid pixels refer to their intersection after intensity screening and privacy exclusion. Window counts include spatial overlap. The C8 date was confirmed by the authors. The other dates are file modification dates.}
-\label{tab:sites}
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Acquisition and usable image area by site.}\label{tab:sites}
+\vspace{1pt}{\footnotesize\noindent Dimensions refer to each of the six final mosaics, in pixels. Valid pixels refer to their intersection after intensity screening and privacy exclusion. Window counts include spatial overlap. The C8 date was confirmed by the authors. The other dates are file modification dates.\par}
 \input{generated/dd_sites_en.tex}
 \end{table}
 
-A common objective directed the scene through a dichroic beamsplitter to a PCO panda 4.2 colour camera ($2,048\times2,048$ pixels) and a Xenics Bobcat 640 InGaAs camera ($640\times512$ pixels). The common entrance pupil reduces viewpoint differences between sensors. The two branches retain different sampling densities and optical distortions. We used five positions of a six-position Thorlabs FW102C filter wheel on the SWIR branch \cite{chen2026threeband}. The nominal centre wavelengths of B1 through B5 were 1025, 1075, 1250, 1550 and 1650\,nm, respectively, with a nominal full width at half maximum of 50\,nm per filter. These are component specifications. The spectral response of the complete instrument was not measured.
+A common objective directed the scene through a dichroic beamsplitter to a PCO panda 4.2 colour camera ($2{,}048\times2{,}048$ pixels) and a Xenics Bobcat 640 InGaAs camera ($640\times512$ pixels). The common entrance pupil reduces viewpoint differences between sensors. The two branches retain different sampling densities and optical distortions. We used five positions of a six-position Thorlabs FW102C filter wheel on the SWIR branch \cite{chen2026threeband}. The nominal centre wavelengths of B1 through B5 were 1025, 1075, 1250, 1550 and 1650\,nm, respectively, with a nominal full width at half maximum of 50\,nm per filter. These are component specifications. The spectral response of the complete instrument was not measured.
 
 The control software stepped through the five SWIR bands at each pointing. Moving leaves, vehicles and illumination changes can therefore affect the correspondence between bands. Exposure time and gain were not stored with the images. We used the modification dates of the read-only source files as date evidence, retaining the earlier inference of 29 April 2025 for C8 alongside its corrected date of 30 April. These dates do not resolve the interval between exposures.
 
@@ -54,15 +86,16 @@ The B1 graph used affine transformations for C1, C3, C4, C6, C7 and C10. For C2,
 
 For each pointing, we aligned B2--B5 separately to B1. We estimated the RGB mapping from a $640\times640$ greyscale copy produced by area resampling. Local mappings with insufficient support or excessive deviation from the site calibration reverted to the site mapping. We combined the matching scale with the geometric transformation before resampling the full-resolution RGB frame. This avoids resampling the colour image through the intermediate matching grid.
 
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{figures/descriptor/en/mapping.pdf}
-\caption{\textbf{Tracing a measurement from a frame to the final grid.} \textbf{a}, The yellow boundaries delimit the footprint of view 05 within the C5 B1 mosaic. \textbf{b}, Its $640\times512$ source frame. \textbf{c,d}, Matched B1 and RGB crops of $1,280\times1,024$ pixels starting at $(3261,303)$. The cross marks the projection of B1 coordinate $(320,256)$. B1 panels use the same percentile limits from the full mosaic. \textbf{e}, Light pixels meet the joint validity rule.}\label{fig:map}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{figures/descriptor/en/mapping.pdf}
+\caption{Tracing a measurement from a frame to the final grid.}\label{fig:map}
+\vspace{1pt}{\footnotesize\noindent \textbf{a}, The yellow boundaries delimit the footprint of view 05 within the C5 B1 mosaic. \textbf{b}, Its $640\times512$ source frame. \textbf{c,d}, Matched B1 and RGB crops of $1{,}280\times1{,}024$ pixels starting at $(3261,303)$. The cross marks the projection of B1 coordinate $(320,256)$. B1 panels use the same percentile limits from the full mosaic. \textbf{e}, Light pixels meet the joint validity rule.\par}
 \end{figure}
 
 For a native source pixel centre $(x,y)$, the released $3\times3$ matrix $H$ gives $(a,b,c)^{\mathsf T}=H(x,y,1)^{\mathsf T}$ and mosaic coordinates $(a/c,b/c)$. The origin is the top-left pixel centre, with $x$ increasing to the right and $y$ downwards. At the B1 anchor the scale is 3.2 mosaic pixels per native pixel along each axis. A 256-pixel span therefore covers about 80 native B1 pixels locally. The scale varies away from the anchor and between sensors. In Fig.~\ref{fig:map}, the marked point maps to $(3900.8,814.6)$ after both crops.
 
 \subsection{Resampling, blending and cropping}
-For each modality we warped binary footprints with nearest-neighbour sampling. The intersection of the six coverage maps defined the largest fully covered rectangle, which we inset by four output pixels. We resampled intensities by cubic interpolation. Within each overlap, the view farthest from its boundary defined the initial seam assignment. Smoothing the assignment weights separately for low-frequency intensity and fine detail reduced abrupt transitions without forcing the same degree of smoothing at both scales. Supplementary Note~1 specifies the weights. The C5 refinement required a second trim from $8,133\times1,630$ to $8,121\times1,626$ pixels. Every distributed transformation already includes the final translation.
+For each modality we warped binary footprints with nearest-neighbour sampling. The intersection of the six coverage maps defined the largest fully covered rectangle, which we inset by four output pixels. We resampled intensities by cubic interpolation. Within each overlap, the view farthest from its boundary defined the initial seam assignment. Smoothing the assignment weights separately for low-frequency intensity and fine detail reduced abrupt transitions without forcing the same degree of smoothing at both scales. Supplementary Note~1 specifies the weights. The C5 refinement required a second trim from $8{,}133\times1{,}630$ to $8{,}121\times1{,}626$ pixels. Every distributed transformation already includes the final translation.
 
 To reduce colour differences at seams, we fitted a midtone gain $g$ per view and RGB channel to the overlaps. We constrained $g$ to $[0.65,1.35]$ and applied an eight-bit lookup table with exponent $1-\log_2 g$. The SWIR gains remained at unity. Spatial interpolation and blending still alter the individual measurements. Illumination changes between views can leave visible steps, particularly at C9.
 
@@ -71,9 +104,10 @@ The screening covered both the final mosaics and the selected source frames. Ins
 
 We assigned a validity mask to each modality. A pixel passes the RGB test only if all three channels lie strictly between 0 and 250 DN. Each SWIR band uses the same bounds. The joint mask keeps pixels passing all eight channel tests and lying outside the privacy boxes (Fig.~\ref{fig:masks}). The upper cut removes values close to clipping as well as values at the digital ceiling. This operational rule provides the same evaluation area for different input combinations. It does not identify motion, occlusion or local misregistration.
 
-\begin{figure}[H]\centering
+\begin{figure}[htbp]\centering
 \includegraphics[width=.965\linewidth]{figures/descriptor/en/support.pdf}
-\caption{\textbf{How pixel screening changes the available area.} \textbf{a,b}, Corresponding colour crops and joint masks for a bright facade, a shaded roadside and a car park. Light indicates retained pixels. The C10 example includes a redacted plate. \textbf{c}, Fraction retained on the full canvas of each site, including masked areas in the denominator.}\label{fig:masks}
+\caption{How pixel screening changes the available area.}\label{fig:masks}
+\vspace{1pt}{\footnotesize\noindent \textbf{a,b}, Corresponding colour crops and joint masks for a bright facade, a shaded roadside and a car park. Light indicates retained pixels. The C10 example includes a redacted plate. \textbf{c}, Fraction retained on the full canvas of each site, including masked areas in the denominator.\par}
 \end{figure}
 
 \subsection{Sampling windows and assigning sites}
@@ -81,9 +115,10 @@ We placed $256\times256$ windows on a grid with a stride of 128 pixels from the 
 
 Each of five folds assigns six sites to training, two to validation and two to testing (Fig.~\ref{fig:folds}). Each site serves once as a test site and once as a validation site. All frames, bands and windows from a site inherit the same role within a fold. Splitting before any model or band selection prevents views of the same location from crossing those boundaries.
 
-\begin{figure}[H]\centering
+\begin{figure}[htbp]\centering
 \includegraphics[width=.98\linewidth]{figures/descriptor/en/folds.pdf}
-\caption{\textbf{Site assignments and window overlap.} \textbf{a}, Each column follows a site across the five folds. \textbf{b}, The outlined $256\times256$ windows at C3 share half their columns. A final window placed flush with the right or lower boundary can overlap its neighbour by more than half.}\label{fig:folds}
+\caption{Site assignments and window overlap.}\label{fig:folds}
+\vspace{1pt}{\footnotesize\noindent \textbf{a}, Each column follows a site across the five folds. \textbf{b}, The outlined $256\times256$ windows at C3 share half their columns. A final window placed flush with the right or lower boundary can overlap its neighbour by more than half.\par}
 \end{figure}
 
 \subsection{Computational assistance}
@@ -92,24 +127,25 @@ OpenAI Codex assisted with manuscript restructuring, bilingual drafting, and wri
 \section{Data Records}
 The M-SWIR-RGB distribution prepared for Zenodo \cite{du2026mswirrgb_data} is organised as three ZIP archives with a common root. The first contains 60 uncompressed TIFF mosaics. The second contains 840 selected source frames. The third contains masks, metadata, sampling records and code. A README, two licence files and a SHA-256 manifest accompany the archives. For mosaic-based work, only the first and third archives are needed. The source-frame archive is required to replay the rendering.
 
-\begin{table}[H]\centering\footnotesize\renewcommand{\arraystretch}{1.07}
-\caption{\textbf{Reading the distribution.} Paths are relative to the common extraction directory. C1 and view 01 illustrate the naming scheme. All masks are eight-bit PNGs.}\label{tab:files}
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Reading the distribution.}\label{tab:files}
+\vspace{1pt}{\footnotesize\noindent Paths are relative to the common extraction directory. C1 and view 01 illustrate the naming scheme. All masks are eight-bit PNGs.\par}
 \begin{tabularx}{\linewidth}{@{}p{.38\linewidth}X@{}}\toprule
 File or directory & Contents and interpretation\\\midrule
-\fn{data/mosaics/C1/} & \fn{scene1.tif} has three RGB channels. The five files \fn{scene1_band1.tif} through \fn{scene1_band5.tif} each contain a single SWIR channel.\\
-\fn{data/source_frames/C1/01/} & \fn{rgb.jpg} and \fn{B1.png} through \fn{B5.png}. Read one of the three identical channels in each SWIR PNG.\\
-\fn{usability_masks/C1/joint.png} & 255 retains a pixel for comparison. Zero excludes it.\\
-\fn{usability_masks/C1/redaction.png} & 255 marks a privacy exclusion. Zero denotes the area outside the boxes.\\
-\fn{metadata/frame_transforms.csv} & One row per source frame. Select by scene, position and modality. Fields \fn{h00} through \fn{h22} specify the three rows of the forward transformation.\\
-\fn{support/windows.csv} & Each row contains a window identifier, site, origin, width and height. Coordinates refer to the final mosaic.\\
-\fn{support/folds.csv} & Site membership by fold. Join the role to the window record through the site identifier.\\
-\fn{metadata/validation/} & Per-tile displacements and correlation scores, threshold summaries and responses to a known translation.\\
+\nolinkurl{data/mosaics/C1/} & \nolinkurl{scene1.tif} has three RGB channels. The five files \nolinkurl{scene1_band1.tif} through \nolinkurl{scene1_band5.tif} each contain a single SWIR channel.\\
+\nolinkurl{data/source_frames/C1/01/} & \nolinkurl{rgb.jpg} and \nolinkurl{B1.png} through \nolinkurl{B5.png}. Read one of the three identical channels in each SWIR PNG.\\
+\nolinkurl{usability_masks/C1/joint.png} & 255 retains a pixel for comparison. Zero excludes it.\\
+\nolinkurl{usability_masks/C1/redaction.png} & 255 marks a privacy exclusion. Zero denotes the area outside the boxes.\\
+\nolinkurl{metadata/frame_transforms.csv} & One row per source frame. Select by scene, position and modality. Fields \nolinkurl{h00} through \nolinkurl{h22} specify the three rows of the forward transformation.\\
+\nolinkurl{support/windows.csv} & Each row contains a window identifier, site, origin, width and height. Coordinates refer to the final mosaic.\\
+\nolinkurl{support/folds.csv} & Site membership by fold. Join the role to the window record through the site identifier.\\
+\nolinkurl{metadata/validation/} & Per-tile displacements and correlation scores, threshold summaries and responses to a known translation.\\
 \bottomrule\end{tabularx}
 \end{table}
 
-Alongside the files in Table~\ref{tab:files}, the metadata directory contains \fn{dataset_manifest.csv} for the TIFF files and \fn{rawdata_release_manifest.csv} for the selected views. The latter contains 140 rows, each linking one RGB file and five SWIR files.
+Alongside the files in Table~\ref{tab:files}, the metadata directory contains \nolinkurl{dataset_manifest.csv} for the TIFF files and \nolinkurl{rawdata_release_manifest.csv} for the selected views. The latter contains 140 rows, each linking one RGB file and five SWIR files.
 
-\fn{acquisition_provenance.csv} records the acquisition counts and evidence for each date. The geometric footprint estimates in \fn{frame_to_mosaic_coverage.csv} use a $32\times32$ grid of samples per RGB frame. They describe where an observation can fall on the canvas. The seam weights determine how much that observation contributes to the displayed intensity.
+\nolinkurl{acquisition_provenance.csv} records the acquisition counts and evidence for each date. The geometric footprint estimates in \nolinkurl{frame_to_mosaic_coverage.csv} use a $32\times32$ grid of samples per RGB frame. They describe where an observation can fall on the canvas. The seam weights determine how much that observation contributes to the displayed intensity.
 
 \section{Technical Validation}
 \subsection{File integrity and reconstruction}
@@ -125,40 +161,43 @@ A second check used local gradient magnitudes to avoid reusing SIFT corresponden
 
 For each of the 15 image pairs we removed the mean gradient magnitude, applied a two-dimensional Hann window and estimated translation by phase correlation with tenfold discrete Fourier transform upsampling \cite{guizar2008}. For displacements of at most 16 pixels, we shifted the second gradient image by linear interpolation, removed a 16-pixel border and computed the normalised correlation with the first image. We retained comparisons with correlation of at least 0.25. The 0.1-pixel search increment is a numerical sampling interval.
 
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{figures/descriptor/en/geometry.pdf}
-\caption{\textbf{Coverage and displacement of the RGB--SWIR checks.} \textbf{a}, Bars show the retained fraction at each site. Counts distinguish how often a displacement was measurable from how small it was. \textbf{b}, Circles mark medians and diamonds mark 95th percentiles among retained checks, in output pixels. The connecting lines span these two quantiles. Each tile contributes five candidate RGB--SWIR pairs.}\label{fig:geo}
+\begin{figure}[!htb]\centering
+\includegraphics[width=\textwidth]{figures/descriptor/en/geometry.pdf}
+\caption{Coverage and displacement of the RGB--SWIR checks.}\label{fig:geo}
+\vspace{1pt}{\footnotesize\noindent \textbf{a}, Bars show the retained fraction at each site. Counts distinguish how often a displacement was measurable from how small it was. \textbf{b}, Circles mark medians and diamonds mark 95th percentiles among retained checks, in output pixels. The connecting lines span these two quantiles. Each tile contributes five candidate RGB--SWIR pairs.\par}
 \end{figure}
 
 The 432 eligible tiles yielded 6,480 comparisons. Of 2,160 RGB--SWIR comparisons, 711 exceeded the displacement limit and a further 373 fell below the correlation threshold. For the remaining 1,076 (49.8\%), the median displacement was 2.37 output pixels and P95 was 7.97 pixels. Among 4,320 SWIR--SWIR comparisons, 3,542 (82.0\%) passed, with a median of 0.51 and P95 of 2.84 pixels. Supplementary Table~S3 separates all 15 pairs.
 
 The retained comparisons are unevenly distributed (Fig.~\ref{fig:geo}). C8 contributes 565 of the 1,076 retained RGB--SWIR checks. At C9 only 21 of 145 checks passed. Checks that did not pass provide no reliable displacement estimate under this procedure. The pooled values therefore characterise a subset of the scene content. They are neither area-weighted estimates nor independent observations of registration accuracy.
 
-\begin{table}[H]\centering\small
-\caption{\textbf{Sensitivity to the minimum gradient correlation.} The tile grid and displacement limit remain fixed. Each row summarises all eligible pairs of the indicated type. Median and P95 use only the retained checks.}\label{tab:threshold}
+\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Sensitivity to the minimum gradient correlation.}\label{tab:threshold}
+\vspace{1pt}{\footnotesize\noindent The tile grid and displacement limit remain fixed. Each row summarises all eligible pairs of the indicated type. Median and P95 use only the retained checks.\par}
 \input{generated/dd_threshold_en.tex}
 \end{table}
 
+\FloatBarrier
 Varying the correlation threshold from 0.20 to 0.30 changed the RGB--SWIR median from 2.41 to 2.33 pixels and P95 from 8.50 to 6.83 pixels (Table~\ref{tab:threshold}). To check whether the estimator detected a known change, we displaced each SWIR tile four pixels to the right and three upwards while keeping RGB fixed. Of 1,036 comparisons passing both before and after this perturbation, 1,006 (97.1\%) recovered the change to within one pixel. This test assesses sensitivity to an added translation. No independent human landmark assessment was available to establish the absolute alignment (Supplementary Table~S4).
 
 \subsection{Spatial separation of training and test images}
-To quantify how much spatial content a window split can share, we checked the coordinates of an earlier within-site split. The $1,024\times1,024$ windows were sampled at stride 128 and reduced to $256\times256$ for use as inputs. Neighbouring windows along one axis overlap by 87.5\%. We grouped the 2,842 training windows by site and took the union of their footprints within each site. In total, 701 of 710 test windows were completely covered by the corresponding training union. This calculation uses the original rectangles before downsampling or intensity masking. The five site-based folds remove this source of shared content by assigning whole mosaics to a single role within each fold.
+To quantify how much spatial content a window split can share, we checked the coordinates of an earlier within-site split. The $1{,}024\times1{,}024$ windows were sampled at stride 128 and reduced to $256\times256$ for use as inputs. Neighbouring windows along one axis overlap by 87.5\%. We grouped the 2,842 training windows by site and took the union of their footprints within each site. In total, 701 of 710 test windows were completely covered by the corresponding training union. This calculation uses the original rectangles before downsampling or intensity masking. The five site-based folds remove this source of shared content by assigning whole mosaics to a single role within each fold.
 
 \section{Usage Notes}
 \subsection{Choosing the unit of analysis}
 For an evaluation at unseen locations, choose the fold before extracting patches or estimating normalisation parameters. In the first fold, for example, C3, C4, C5, C6, C7 and C10 provide training data, C2 and C9 provide validation data, and C1 and C8 provide the test data. Use the validation sites to choose bands or tune a model. Report each site's result and average the ten held-out site results with equal weights. Pooling windows gives large mosaics more influence and counts some pixels repeatedly. If a whole-image score is required, combine overlapping predictions before scoring each pixel once.
 
 \subsection{Reading a paired window}
-For window \fn{C1_w000000}, read the first 256 rows and columns of all six TIFFs. Stack B1 through B5 along the last axis and use the corresponding slice of the joint mask. This leaves 43,922 locations for a comparison on common support. Applying a new mask for every band would change the target population along with the input. Supplementary Note~3 gives a runnable example.
+For window \nolinkurl{C1_w000000}, read the first 256 rows and columns of all six TIFFs. Stack B1 through B5 along the last axis and use the corresponding slice of the joint mask. This leaves 43,922 locations for a comparison on common support. Applying a new mask for every band would change the target population along with the input. Supplementary Note~3 gives a runnable example.
 
 \subsection{Limits of reuse}
 The ten locations span a limited geographic area. Site and season vary together, and the archive does not provide repeated observations for separating these effects. The data cannot establish performance under fog, rain or night-time illumination. For cross-spectral matching, inspect the local displacement and retention records before selecting a tolerance. Seams, depth discontinuities and movement between exposures can all alter local correspondence. For radiometric work the stored values lack the exposure metadata, system response and calibration needed to recover absolute reflectance.
 
-\section*{Data Availability}
-Version 1.0.1 of M-SWIR-RGB is prepared for distribution through Zenodo under the Creative Commons Attribution 4.0 International licence \cite{du2026mswirrgb_data}. Its reserved identifier is \url{https://doi.org/10.5281/zenodo.24575028}. The distribution contains the selected, privacy-screened frames and the derived data described here. It excludes the earlier comparison archive and the unselected colour exposures.
-
 \section*{Code Availability}
 The distribution includes Python scripts to read windows, project coordinates, replay mosaic rendering and repeat the mask, sampling and displacement checks. Replaying a mosaic uses the stored transforms and gains. It does not re-estimate the original feature matches. The manuscript sources, analysis scripts and figure data are available at \url{https://github.com/Du-x25/datasets_article}.
+
+\section*{Data Availability}
+Version 1.0.1 of M-SWIR-RGB is prepared for distribution through Zenodo under the Creative Commons Attribution 4.0 International licence \cite{du2026mswirrgb_data}. Its reserved identifier is \url{https://doi.org/10.5281/zenodo.24575028}. The distribution contains the selected, privacy-screened frames and the derived data described here. It excludes the earlier comparison archive and the unselected colour exposures.
 
 \section*{Acknowledgements}
 We thank Qidong Chen for participating in the original image acquisition and providing the seven-scene reference archive and the TFD-GAN implementation described in his thesis \cite{chen2026thesis}.
@@ -172,7 +211,7 @@ No additional dedicated funding was received for the curation and preparation of
 \section*{Competing Interests}
 The authors declare no competing interests.
 
-\renewcommand{\bibfont}{\linespread{1.00}\fontsize{9.5}{10.8}\selectfont}
+\renewcommand{\bibfont}{\small}
 \setlength{\bibsep}{2pt}
 \bibliographystyle{unsrtnat}
 \bibliography{refs}

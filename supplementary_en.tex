@@ -1,19 +1,48 @@
 % !TEX program = xelatex
 \documentclass[a4paper,10pt]{article}
-\def\suppversion{1}
-\input{generated/descriptor_style.tex}
-\title{\textbf{Paired visible and five-band shortwave infrared image mosaics from ten outdoor sites}}
-\author{{\large Hu Du$^{1,2,*}$, Xiao Liu$^{2,3,*}$, Lili Du$^{2,3}$ and Hu Cui$^{2}$}\par
-{\small $^{1}$University of Science and Technology of China, Hefei 230026, China\\
-$^{2}$Hefei Institutes of Physical Science, Chinese Academy of Sciences, Hefei 230031, China\\
-$^{3}$Key Laboratory of Optical Calibration and Characterization, Anhui Institute of Optics and Fine Mechanics, Chinese Academy of Sciences, Hefei 230031, China\\
-$^{*}$Correspondence to \href{mailto:du-x@mail.ustc.edu.cn}{du-x@mail.ustc.edu.cn} (H.D.) or \href{mailto:liux@aiofm.ac.cn}{liux@aiofm.ac.cn} (X.L.)\hfill
-\href{https://orcid.org/0009-0006-1742-2455}{H.D. ORCID 0009-0006-1742-2455}}}
-\linespread{1.02}
-\renewcommand{\arraystretch}{1.10}
-\setlength{\parskip}{3pt}
-\begin{document}
-\maketitle
+\usepackage[margin=2.05cm]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage[numbers,sort&compress]{natbib}
+\graphicspath{{figures/}}
+\input{generated/dataset_macros.tex}
+\input{generated/geom_macros.tex}
+\input{generated/geom_15pair_macros.tex}
+\input{generated/trackc_drunet_macros.tex}
+\input{generated/results_20261109_macros_en.tex}
+\input{generated/bench_macros_20261124_en.tex}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\emergencystretch}{2em}
+\captionsetup{font=small,labelfont=bf}
+\renewcommand{\arraystretch}{1.15}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\newcommand{\dE}{\ensuremath{\Delta E_{00}}}
+
+\title{\textbf{Supplementary Information}\\[0.35em]\large Paired visible and five-band shortwave infrared image mosaics from ten outdoor sites}
+\author{Hu Du$^{1,2,*}$, Xiao Liu$^{2,3,\dagger}$, Lili Du$^{2,3}$, and Hu Cui$^{2}$\\[0.3em]
+\small $^{1}$University of Science and Technology of China, Hefei 230026, China\\
+\small $^{2}$Hefei Institutes of Physical Science, Chinese Academy of Sciences, Hefei 230031, China\\
+\small $^{3}$Key Laboratory of Optical Calibration and Characterization,\\
+\small Anhui Institute of Optics and Fine Mechanics, Chinese Academy of Sciences, Hefei 230031, China}
+\date{}
+
+\begin{document}\maketitle
+
+These notes describe the comparison with the earlier patch archive, the mapping and blending of source frames, and the local displacement checks for all 15 modality pairs. The final note gives a reproducible example of a paired window from M-SWIR-RGB.
 
 \section*{Supplementary Note 1. From overlapping views to a common grid}
 \subsection*{Correspondence with the earlier patch archive}
@@ -26,29 +55,32 @@ For the B1-to-downsampled-RGB mapping, inverted for rendering, we required at le
 
 At C5, a joint refinement used a soft L1 loss with residual multipliers of 1 for RGB--B1 matches and 0.5 for RGB--RGB matches. After blending, we kept columns $[2,8123)$ and rows $[2,1628)$ on the pre-trim canvas. The stored transforms already account for both offsets. Applying the trim a second time would shift every prediction at that site.
 
-\begin{table}[H]\centering\small
-\caption{\textbf{Processing checks by site.} Anchor is the B1 view number. Edges count accepted B1 view pairs. Bundle adjustment (BA) reports held-out P95 in native B1 reference pixels. Dashes mark affine fits. Preview and Output express the same RGB--B1 P95 on the 1,200-pixel preview and the final grid. Max. SWIR is the largest recorded per-view P95 for B2--B5 against B1 in output pixels. Valid is the joint fraction of the final canvas.}\label{tab:processing}
+\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Processing checks by site.}\label{tab:processing}
+\vspace{1pt}{\footnotesize\noindent Anchor is the B1 view number. Edges count accepted B1 view pairs. Bundle adjustment (BA) reports held-out P95 in native B1 reference pixels. Dashes mark affine fits. Preview and Output express the same RGB--B1 P95 on the 1,200-pixel preview and the final grid. Max. SWIR is the largest recorded per-view P95 for B2--B5 against B1 in output pixels. Valid is the joint fraction of the final canvas.\par}
 \input{generated/dd_pipe_en.tex}
 \end{table}
 
-\clearpage
+\FloatBarrier
 \subsection*{Blending and intensity screening}
 For each warped view we divided its Gaussian-smoothed image by the similarly smoothed footprint where support was positive. The Gaussian standard deviation was 21.33 output pixels for RGB and 12 for SWIR. Subtracting the low-frequency component gave a detail layer. For each layer, we smoothed the binary seam assignments, multiplied by the footprints and normalised the resulting weights across views. Detail weights used a standard deviation of 24 pixels in both branches. Low-frequency weights used 42.67 pixels for RGB and 24 pixels for SWIR. We added the two weighted layers, rounded to the nearest integer and clipped to the eight-bit range.
 
-\begin{table}[H]\centering\small
-\caption{\textbf{Intensity exclusions by site and modality.} Entries give the percentage of pixels equal to zero followed by the percentage at or above 250 DN. The denominator excludes redactions. Either test in RGB is triggered by any channel. The two tests can overlap across channels, and exclusions in different bands can occur at the same location. The joint loss cannot be obtained by adding the entries.}\label{tab:dn}
+\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{Intensity exclusions by site and modality.}\label{tab:dn}
+\vspace{1pt}{\footnotesize\noindent Entries give the percentage of pixels equal to zero followed by the percentage at or above 250 DN. The denominator excludes redactions. Either test in RGB is triggered by any channel. The two tests can overlap across channels, and exclusions in different bands can occur at the same location. The joint loss cannot be obtained by adding the entries.\par}
 \input{generated/support_dynamic_range_en.tex}
 \end{table}
 
+\clearpage
 \section*{Supplementary Note 2. Interpreting local displacement}
 The eligible tiles cover 432 distinct positions. For each pair, the judgeable fraction uses all 432 positions as its denominator. Only comparisons within the 16-pixel displacement limit and with gradient correlation of at least 0.25 contribute to the displacement statistics. For RGB--SWIR, 390 of 1,076 retained comparisons were within two pixels. Relative to all 2,160 candidates, 18.1\% met both the retention criteria and this tolerance. A failed check provides no estimate of the true displacement.
 
-\begin{table}[H]\centering\footnotesize
-\caption{\textbf{Local translation by modality pair.} Distances are Euclidean norms on the output grid. RMSE is the square root of the mean squared norm. The last column gives the fraction within two pixels among retained checks. Pooled rows weight each retained measurement equally.}\label{tab:pairs}
+\begin{table}[!htb]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Local translation by modality pair.}\label{tab:pairs}
+\vspace{1pt}{\footnotesize\noindent Distances are Euclidean norms on the output grid. RMSE is the square root of the mean squared norm. The last column gives the fraction within two pixels among retained checks. Pooled rows weight each retained measurement equally.\par}
 \input{generated/geom_15pair_en.tex}
 \end{table}
 
-\clearpage
 \subsection*{Response to a known perturbation}
 We translated each eligible SWIR intensity tile by $(+4,-3)$ pixels using integer sampling and reflected boundaries. We recomputed its Sobel gradient with the original RGB reference. If $d$ and $d'$ are the corrections applied to the SWIR tile before and after this change, respectively, the error in the recovered increment is
 \[
@@ -56,13 +88,15 @@ We translated each eligible SWIR intensity tile by $(+4,-3)$ pixels using intege
 \]
 For 1,036 pairs passing both times, the median error was 0.00 and P95 was 0.14 pixels on a 0.1-pixel sampling grid. The same underlying offset can be present in both measurements and cancel in their difference.
 
-\begin{table}[H]\centering\small
-\caption{\textbf{RGB--SWIR checks by site.} Each tile contributes five checks. Kept, Median and P95 describe the unperturbed checks and their retained distances in output pixels. Both counts checks passing before and after the shift. The last column counts those with $e\leq1$ pixel among them.}\label{tab:shift}
+\begin{table}[!htb]\centering\small\setlength{\tabcolsep}{3pt}
+\caption{RGB--SWIR checks by site.}\label{tab:shift}
+\vspace{1pt}{\footnotesize\noindent Each tile contributes five checks. Kept, Median and P95 describe the unperturbed checks and their retained distances in output pixels. Both counts checks passing before and after the shift. The last column counts those with $e\leq1$ pixel among them.\par}
 \input{generated/dd_siteshift_en.tex}
 \end{table}
 
+\clearpage
 \section*{Supplementary Note 3. Reproducing a paired sample}
-Extract the archives into the same directory. Run these commands from the directory containing \fn{data/} and \fn{benchmarks/} in a Python 3.12 environment. The last command projects the point in Fig.~2 of the main text to $(3900.8,814.6)$.
+Extract the archives into the same directory. Run these commands from the directory containing \nolinkurl{data/} and \nolinkurl{benchmarks/} in a Python 3.12 environment. The last command projects the point in Fig.~2 of the main text to $(3900.8,814.6)$.
 {\small
 \begin{verbatim}
 python -m pip install -r benchmarks/scripts/portable_requirements.txt
@@ -89,5 +123,5 @@ python -m pip install -r benchmarks/mosaicking/requirements.txt
 python benchmarks/mosaicking/replay_mosaic.py C3 B1
 \end{verbatim}
 }
-The reference run yielded zero differing values for C3 B1. The file \fn{metadata/validation/mosaic_replay.csv} lists all 60 comparisons. Numerical libraries can change rounding. At C10, use the distributed TIFFs and masks for evaluation because the source frames underwent separate redaction.
+The reference run yielded zero differing values for C3 B1. The file \nolinkurl{metadata/validation/mosaic_replay.csv} lists all 60 comparisons. Numerical libraries can change rounding. At C10, use the distributed TIFFs and masks for evaluation because the source frames underwent separate redaction.
 \end{document}
